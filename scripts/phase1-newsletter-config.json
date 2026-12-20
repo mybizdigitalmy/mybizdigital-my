@@ -1,5 +1,4 @@
 {
-  "provider": "buttondown",
-  "username": "",
+  "provider": "brevo",
   "enabled": false
 }

@@ -7,6 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, copyFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { newsletterFooter } from './phase1-newsletter.mjs';
+import { phase1Content } from './phase1-content.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(root, 'dist');
@@ -89,31 +91,6 @@ function phase1005Home(html) {
     'aria-label="Sample business feedback scenarios. Scroll horizontally or use the left and right arrow keys."');
   return html;
 }
-async function newsletterSettings() {
-  const settings = JSON.parse(await readFile(path.join(root, 'scripts/phase1-newsletter-config.json'), 'utf8'));
-  assert(settings.provider === 'buttondown' && typeof settings.enabled === 'boolean' &&
-    typeof settings.username === 'string', 'unexpected newsletter configuration');
-  assert(!settings.enabled || /^[A-Za-z0-9][A-Za-z0-9_-]{1,60}$/.test(settings.username),
-    'Newsletter activation requires a verified public Buttondown username');
-  return settings;
-}
-function phase1005Newsletter(html, settings) {
-  const privacy = '<a href="privacy-policy.html">Privacy Policy</a>';
-  const enabled = settings.enabled;
-  const nativeForm = enabled
-    ? `<form id="mbd-newsletter-form" class="mbd-f-subscribe-box" data-mbd-newsletter-ready method="post" action="https://buttondown.com/api/emails/embed-subscribe/${settings.username}" target="_blank" rel="noopener noreferrer" aria-label="Subscribe to MyBizDigital updates"><input type="hidden" name="embed" value="1"><input type="email" name="email" aria-label="Newsletter email address" placeholder="you@email.com" autocomplete="email" maxlength="254" required><button type="submit">Notify me</button></form>`
-    : '<div class="mbd-f-subscribe-box" aria-label="Newsletter registration not yet enabled"><input type="email" aria-label="Email address (newsletter not available yet)" placeholder="you@email.com" disabled><button type="button" disabled title="Newsletter sign-ups coming soon">Notify me</button></div>';
-  const consent = enabled
-    ? `<label class="mbd-phase1-newsletter-consent"><input type="checkbox" form="mbd-newsletter-form" required> <span>I agree to receive product and business updates by email. I can unsubscribe at any time. See our ${privacy}.</span></label>`
-    : `<p class="mbd-phase1-newsletter-consent mbd-phase1-newsletter-unavailable">Marketing emails require explicit consent. See our ${privacy}.</p>`;
-  const note = enabled
-    ? 'Your email is sent directly to Buttondown for confirmation. Check the provider page and confirm by email; this site does not claim completion.'
-    : 'Newsletter sign-ups are not enabled until our provider is verified.';
-  const pattern = /<div\b(?=[^>]*class="mbd-f-subscribe-box")[^>]*>[\s\S]*?<\/div>\s*<span class="mbd-f-subscribe-note">[^<]*<\/span>/g;
-  const hits = html.match(pattern) || [];
-  assert(hits.length === 1, `expected one original newsletter footer, got ${hits.length}`);
-  return html.replace(pattern, nativeForm + '\n' + consent + '\n<span class="mbd-f-subscribe-note" role="status">' + note + '</span>');
-}
 function phase1Contact(html) {
   const message = 'Hello MyBizDigital, I would like to enquire about your NFC products, website design or business software services.';
   const section = `<section class="mbd-launch-enquiry mbd-phase1-contact" role="region" aria-label="Contact MyBizDigital">
@@ -147,14 +124,15 @@ async function main() {
   execFileSync(process.execPath, ['scripts/build-launch.mjs'], { cwd: root, stdio: 'inherit' });
   await copyFile(path.join(root, 'scripts/phase1-site.js'), path.join(dist, 'assets/phase1-site.js'));
   await copyFile(path.join(root, 'scripts/phase1-site.css'), path.join(dist, 'assets/phase1-site.css'));
-  const newsletter = await newsletterSettings();
+  const newsletter = JSON.parse(await readFile(path.join(root, 'scripts/phase1-newsletter-config.json'), 'utf8'));
   for (const page of rootPages) {
     const file = path.join(dist, page);
     let html = await readFile(file, 'utf8');
     html = preserveNavigationWithoutCommerce(html);
     if (page === 'index.html') html = phase1Home(html);
     if (page === 'contact.html') html = phase1Contact(html);
-    html = phase1005Newsletter(html, newsletter);
+    html = phase1Content(page, html);
+    html = newsletterFooter(html, newsletter);
     html = addPhase1Assets(html);
     await writeFile(file, html, 'utf8');
   }

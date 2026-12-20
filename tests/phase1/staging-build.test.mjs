@@ -4,8 +4,8 @@ import {execFileSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('../../',import.meta.url));
+import {buildFixture} from './build-fixture.mjs';
+const root = await buildFixture();
 const dist=path.join(root,'dist');
 const read=async relative=>readFile(path.join(dist,relative),'utf8');
 async function walk(dir,prefix=''){

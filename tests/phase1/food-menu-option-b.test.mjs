@@ -146,3 +146,21 @@ test('Option B table input has no silent maxlength clipping; Option A maxlength 
  assert.doesNotMatch(src,/id="mbd-table-\$\{i\}" type="url"[^>]*maxlength=/);
  assert.match(src,/Optional shared menu URL <input id="mbd-url" type="url"[^>]*maxlength="500"/);
 });
+
+test('Option A and profile fields flag invalid links before opening any draft',()=>{
+ for(const menuUrl of ['http://example.com','https:example.com','https://user:pass@example.com','https://example.com/a b','javascript:alert(1)']){
+  for(const item of [product,{id:'instagram',name:'Instagram NFC Stand'}]){
+   const f=fixture({mode:'view',menuUrl});
+   f.click(item);
+   assert.equal(f.opened.length,0);
+   assert.match(f.status.children[0].textContent,/HTTPS/);
+  }
+ }
+});
+test('Option A keeps the full shared URL and offers manual copy for long encoded drafts',()=>{
+ const menuUrl='https://example.com/'+ 'ம'.repeat(220);
+ const f=fixture({mode:'view',menuUrl});
+ f.click();
+ assert.equal(f.opened.length,0);
+ assert.ok(f.status.children.find(e=>e.tag==='textarea').value.endsWith(menuUrl));
+});

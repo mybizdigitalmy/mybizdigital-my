@@ -222,7 +222,7 @@
     const draft = document.createElement('textarea');
     draft.readOnly = true;
     draft.rows = 6;
-    draft.setAttribute('aria-label', 'Complete Food Menu Option B WhatsApp message');
+    draft.setAttribute('aria-label', 'Complete WhatsApp enquiry message');
     draft.value = fullMessage;
     status.append(draft);
     const copy = document.createElement('button');
@@ -249,6 +249,14 @@
     handoff.textContent = 'Open WhatsApp to paste message';
     status.append(handoff, feedback);
   }
+  function validLink(raw, allowHttp = false) {
+    if (!/^https?:\/\/[^/]/i.test(raw) || /[\s\\\u0000-\u001f\u007f]/.test(raw)) return false;
+    try {
+      const parsed = new URL(raw);
+      return (parsed.protocol === 'https:' || (allowHttp && parsed.protocol === 'http:')) &&
+        !!parsed.hostname && (allowHttp || parsed.hostname.includes('.')) && !parsed.username && !parsed.password;
+    } catch { return false; }
+  }
   function optionBMessage(product) {
     const lines = [
       `Hello MyBizDigital, I'm interested in your ${product.name}. Please share more information and ordering details.`,
@@ -261,9 +269,7 @@
     for (let table=1; table<=10; table++) {
       const raw = content.querySelector(`#mbd-table-${table-1}`)?.value.trim() || '';
       if (!raw) continue; // Optional fields: do not invent links.
-      let parsed;
-      try { parsed = new URL(raw); } catch { /* handled below */ }
-      if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || /\s/.test(raw)) {
+      if (!validLink(raw, true)) {
         showTransferNotice(`Table ${String(table).padStart(2, '0')} has an invalid URL. Enter a complete http:// or https:// URL, or leave that optional field empty.`);
         return null;
       }
@@ -286,8 +292,11 @@
       if (business) message += `\nBusiness name: ${business.slice(0,100)}.`;
       const raw = content.querySelector('#mbd-url')?.value.trim();
       if (raw) {
-        try { const parsed = new URL(raw); if (parsed.protocol === 'https:' && parsed.hostname.includes('.')) message += `\nReference URL: ${parsed.href.slice(0,500)}`; }
-        catch { /* An optional invalid link is omitted, never silently submitted. */ }
+        if (raw.length > 500 || !validLink(raw)) {
+          showTransferNotice('Enter a complete HTTPS link (up to 500 characters) without login details, or leave the optional field empty.');
+          return null;
+        }
+        message += `\nReference URL: ${raw}`;
       }
     }
     return message;
@@ -306,8 +315,8 @@
       clearTransferNotice();
       const message = messageFor(active, true);
       if (message === null) return; // Invalid optional URL was visibly explained.
-      if (active.id === 'food' && content.querySelector('input[name="mbd-food-mode"]:checked')?.value === 'order') {
-        const tooLong = url(message).length > WHATSAPP_URL_SAFETY_LIMIT;
+      const tooLong = url(message).length > WHATSAPP_URL_SAFETY_LIMIT;
+      if (tooLong || (active.id === 'food' && content.querySelector('input[name="mbd-food-mode"]:checked')?.value === 'order')) {
         showTransferNotice(tooLong
           ? 'The complete enquiry may exceed a reliable WhatsApp link length. Copy the full draft below, open WhatsApp and paste it manually. No links have been removed.'
           : 'WhatsApp opens a draft. If any links are missing, copy and paste the complete draft below.', message);
@@ -336,9 +345,9 @@
     if (overlay.hidden) return;
     if (event.key === 'Escape') { event.preventDefault(); closeDetails(); return; }
     if (event.key !== 'Tab') return;
-    const all = [...overlay.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length);
+    const all = [...overlay.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),[tabindex="0"]')].filter(el=>el.getClientRects().length);
     if (!all.length) return;
-    if (event.shiftKey && document.activeElement===all[0]) { event.preventDefault(); all.at(-1).focus(); }
+    if (event.shiftKey && (document.activeElement===modal || document.activeElement===all[0])) { event.preventDefault(); all.at(-1).focus(); }
     else if (!event.shiftKey && document.activeElement===all.at(-1)) { event.preventDefault(); all[0].focus(); }
   });
   if (/^#product-/.test(location.hash)) {

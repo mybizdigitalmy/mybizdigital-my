@@ -1,12 +1,14 @@
-import test from 'node:test';
+import {before, test} from 'node:test';
+import {execFileSync} from 'node:child_process';
+import {newsletterFooter} from '../../scripts/phase1-newsletter.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('../../',import.meta.url));
+import {buildFixture} from './build-fixture.mjs';
+const root = await buildFixture();
 const get = name => readFile(path.join(root,'dist',name),'utf8');
 const source = name => readFile(path.join(root,name),'utf8');
-// The test runner must use --test-concurrency=1; other legacy files rebuild dist.
+before(()=>execFileSync(process.execPath,['scripts/build-phase1.mjs'],{cwd:root,stdio:'pipe'}));
 test('PHASE1-005: all promotional prices precede their own crossed-out regular price',async()=>{
  const html=await get('index.html');
  const pairs=[...html.matchAll(/<span class="mbd-phase1-price-pair"><span class="product-price">([^<]+)<\/span><del class="mbd-phase1-regular-price">([^<]+)<\/del><\/span>/g)];
@@ -42,34 +44,58 @@ test('PHASE1-005: reviews use native scrolling, drag/swipe, keyboard, reduced mo
  assert.match(css,/animation:none!important/);
  assert.match(css,/scrollbar-width:none/);
 });
-test('PHASE1-005: newsletter remains fail-closed on all nine root pages until verified provider setup',async()=>{
- const pages=['index.html','about.html','business-apps.html','contact.html','order-support.html','privacy-policy.html','product-support.html','terms-and-conditions.html','web-development.html'];
+const pages=['index.html','about.html','business-apps.html','contact.html','order-support.html','privacy-policy.html','product-support.html','terms-and-conditions.html','web-development.html'];
+test('Brevo is reserved, with no submission path or fake confirmation',async()=>{
  const settings=JSON.parse(await source('scripts/phase1-newsletter-config.json'));
- assert.deepEqual(settings,{provider:'buttondown',username:'',enabled:false});
+ assert.deepEqual(settings,{provider:'brevo',enabled:false});
  for(const page of pages){
   const html=await get(page);
-  assert.match(html,/Newsletter sign-ups are not enabled until our provider is verified\./);
+  assert.match(html,/Newsletter sign-ups are currently unavailable\./);
+  assert.match(html,/id="newsletter-status"[^>]+role="status"/);
+  assert.match(html,/<input type="email"[^>]+disabled>/);
   assert.match(html,/<button type="button" disabled title="Newsletter sign-ups coming soon">Notify me<\/button>/);
-  assert.doesNotMatch(html,/action="https:\/\/buttondown\.com/);
-  assert.match(html,/href="privacy-policy\.html"/);
+  assert.doesNotMatch(html,/buttondown|api\.brevo|<form\b|Almost there!|You are in\.|data-mbd-newsletter-ready/);
+  assert.match(html,/Marketing emails require explicit consent.*href="privacy-policy\.html"/);
   assert.match(html,/New products, straight to your inbox/);
  }
+ for (const config of [{...settings,enabled:true},{...settings,provider:'buttondown'},{...settings,key:'invalid'},{}]) {
+  assert.throws(()=>newsletterFooter('',config),/disabled Brevo/);
+ }
+ assert.throws(()=>newsletterFooter('',settings),/one original/);
 });
-test('PHASE1-005: verified provider branch creates a native opt-in with actual POST and explicit consent',async()=>{
- const src=await source('scripts/build-phase1.mjs');
- const match=src.match(/function phase1005Newsletter\(html, settings\) \{[\s\S]*?\n\}/);
- assert.ok(match,'newsletter transform missing');
- const render=new Function('assert',`${match[0]}; return phase1005Newsletter;`)((ok,msg)=>{if(!ok)throw Error(msg)});
- const sample='<div class="mbd-f-newsletter"><div class="mbd-f-subscribe-box"><input disabled><button disabled>Notify me</button></div><span class="mbd-f-subscribe-note">old</span></div>';
- const enabled=render(sample,{enabled:true,username:'mybizdigital'});
- assert.match(enabled,/method="post" action="https:\/\/buttondown\.com\/api\/emails\/embed-subscribe\/mybizdigital"/);
- assert.match(enabled,/name="email"/);
- assert.match(enabled,/type="checkbox" form="mbd-newsletter-form" required/);
- assert.match(enabled,/name="embed" value="1"/);
- assert.match(enabled,/button type="submit"/);
- assert.match(enabled,/double|confirm by email/i);
- assert.doesNotMatch(enabled,/Thank you! You have been subscribed/);
- const off=render(sample,{enabled:false,username:''});
- assert.match(off,/disabled/);
- assert.doesNotMatch(off,/action="https:/);
+test('7-year chip copy is consistent and scoped to the approved pages',async()=>{
+ for (const page of pages) {
+  const html=await get(page);
+  assert.doesNotMatch(html,/\b(?:5|five)-year\b/i);
+  const expected={'index.html':1,'product-support.html':3,'order-support.html':4};
+  assert.equal((html.match(/\b(?:7|seven)-year\b/gi)||[]).length,expected[page]??0,page);
+ }
+});
+test('bilingual drafts describe current enquiry channels and disabled checkout',async()=>{
+ const privacy=await get('privacy-policy.html');
+ const terms=await get('terms-and-conditions.html');
+ assert.equal(privacy.match(/Brevo/g)?.length,2);
+ assert.match(privacy,/unsubscribe/);
+ assert.match(privacy,/berhenti melanggan/);
+ for(const html of [privacy,terms]){
+  assert.match(html,/Draft for review/);
+  assert.match(html,/WhatsApp/);
+  assert.match(html,/lang="ms"/);
+  assert.doesNotMatch(html,/Netlify Identity|enquiry form|borang pertanyaan awam|supports product browsing and a shopping cart/);
+ }
+});
+test('one production canonical and unique description per page, verifiable organization only',async()=>{
+ const descriptions=new Set();
+ for(const page of pages){
+  const html=await get(page);
+  const canonical=[...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
+  assert.deepEqual(canonical.map(m=>m[1]),['https://mybizdigital.my/'+(page==='index.html'?'':page)]);
+  const description=[...html.matchAll(/<meta name="description" content="([^"]+)"/g)];
+  assert.equal(description.length,1,page);
+  descriptions.add(description[0][1]);
+  assert.doesNotMatch(html,/Open MyBizDigital enquiry form/);
+ }
+ assert.equal(descriptions.size,9);
+ const data=[...(await get('index.html')).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
+ assert.deepEqual(data.filter(x=>x['@type']==='Organization').map(x=>x.legalName),['MYBIZ DIGITAL SOLUTIONS']);
 });
