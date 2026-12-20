@@ -145,3 +145,25 @@ test('tap suppression stays on product cards, selection guards on media and keyb
   assert.match(css, /#products \[data-product-media\] button:focus-visible\s*\{[^}]*outline:\s*2px solid/);
   assert.doesNotMatch(css, /#products \[data-product-card\]\s*\{[^}]*user-select:\s*none/);
 });
+
+test('Option C Refined is typography-only and limited to main pages', async () => {
+  const css = await text('assets/phase1-site.css');
+  const marker = '/* PHASE1-009';
+  assert.equal(css.split(marker).length, 2);
+  const type = css.split(marker)[1].replace(/^[\s\S]*?\*\//, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const allowed = /^(?:--font-global|--mbd-type-(?:hero|section|lead)|font-family|font-size|font-weight|font-feature-settings|font-optical-sizing|font-variation-settings|line-height|letter-spacing|text-rendering|(?:-webkit-)?text-size-adjust|-webkit-font-smoothing|-moz-osx-font-smoothing)$/;
+  // Every declaration must be a type property. Geometry and interactions remain owned by the original styles.
+  for (const m of type.matchAll(/(?:\{|;)\s*([\w-]+)\s*:/g)) assert.match(m[1], allowed);
+  assert.match(type, /--font-global:\s*Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif/);
+  assert.match(type, /--mbd-type-hero:\s*clamp\(38px, 4\.09vw, 55\.74px\)/);
+  assert.match(type, /--mbd-type-section:\s*clamp\(33px, 2\.8404vw, 38\.72px\)/);
+  assert.match(type, /font-optical-sizing:\s*auto/);
+  assert.match(type, /text-rendering:\s*optimizeLegibility/);
+  assert.match(type, /#products \.product-name,[\s\S]*?font-weight:\s*600/);
+  assert.match(type, /#mbd-site-footer \.mbd-f-title\s*\{[^}]*line-height:\s*1\.04/);
+  assert.doesNotMatch(type, /data-product-media|data-gallery|\.product-buy-row|\.mock-site/);
+  for (const page of pages) assert.match(await text(page), /href="assets\/phase1-site.css"/);
+  for (const name of await files(dist)) {
+    if (/^(?:demos|apps)\/.+\.html$/.test(name)) assert.doesNotMatch(await text(name), /phase1-site\.css/);
+  }
+});

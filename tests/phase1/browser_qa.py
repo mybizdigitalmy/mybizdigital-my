@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
 ORIGIN = "http://127.0.0.1:8765"
-WIDTHS = (320, 390, 768, 1024, 1440)
+WIDTHS = (320, 390, 600, 768, 1024, 1363, 1440)
 
 
 def local_only(route):
@@ -21,6 +21,36 @@ def local_only(route):
         route.fulfill(status=404)
     else:
         route.abort()
+
+
+def typography_checks(page, width):
+    expected_hero = min(55.74, max(38, width * .0409))
+    expected_section = min(38.72, max(33, width * .028404))
+    metrics = page.evaluate("""() => {
+        const pick = e => {
+            const s = getComputedStyle(e);
+            return [parseFloat(s.fontSize), s.fontWeight, s.fontFamily, parseFloat(s.lineHeight)];
+        };
+        return {
+          hero: pick(document.querySelector('h1')),
+          footer: pick(document.querySelector('#mbd-site-footer .mbd-f-title')),
+          optical: getComputedStyle(document.documentElement).fontOpticalSizing,
+          render: getComputedStyle(document.documentElement).textRendering,
+          card: document.querySelector('#products .product-name') ?
+            pick(document.querySelector('#products .product-name')) : null
+        };
+    }""")
+    for key, expected, ratio in (("hero", expected_hero, 1.05), ("footer", expected_section, 1.04)):
+        size, weight, family, leading = metrics[key]
+        assert abs(size - expected) < .1, (key, width, metrics)
+        assert abs(leading - size * ratio) < .2, (key, width, metrics)
+        assert weight == "700" and "Inter" in family, (key, metrics)
+    assert metrics["optical"] == "auto"
+    assert metrics["render"].lower() == "optimizelegibility"
+    if metrics["card"]:
+        assert metrics["card"][:2] == [15, "600"] and metrics["card"][3] == 20, metrics
+    # Offline QA deliberately blocks remote fonts. Font-family CSS alone
+    # cannot establish the actual rendered face. Verify font loading online separately.
 
 
 def page_checks(page, paths, width):
@@ -40,6 +70,7 @@ def page_checks(page, paths, width):
             assert overflow <= 0, (path, width)
         if "/" not in path:
             assert page.locator("h1").count() == 1, path
+            typography_checks(page, width)
             icons = page.locator("#mbd-site-footer .mbd-f-socials a")
             assert icons.count() == 5
             tiktok = page.get_by_role("link", name="MyBizDigital on TikTok")
@@ -163,6 +194,10 @@ if __name__ == "__main__":
             page_checks(tab, routes, width)
             tab.goto(ORIGIN + "/index.html?newsletter=confirmed")
             assert tab.locator("#newsletter-status").inner_text().endswith("unavailable.")
+            if os.getenv("MBD_QA_SCREENSHOTS"):
+                target = Path(os.environ["MBD_QA_SCREENSHOTS"])
+                target.mkdir(parents=True, exist_ok=True)
+                tab.screenshot(path=str(target / f"home-{width}.png"), full_page=True, animations="disabled")
             gallery_checks(tab)
             product_checks(tab)
             mock_newsletter(tab)
