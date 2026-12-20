@@ -9,14 +9,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "dist"
 ORIGIN = "http://127.0.0.1:8765"
 WIDTHS = (320, 390, 768, 1024, 1440)
-# Measured on the unchanged PHASE1-005 fallback fonts. Flag every regression.
-BASELINE_768 = {
-    "apps/cleaning-schedule/index.html": 3,
-    "apps/gym-members/index.html": 2,
-    "apps/homestay-bookings/index.html": 4,
-    "apps/hotel-reservations/index.html": 8,
-    "apps/real-estate-crm/index.html": 2,
-}
 
 
 def local_only(route):
@@ -40,14 +32,22 @@ def page_checks(page, paths, width):
             Array.from(document.querySelectorAll('[id]')).some(el=>document.getElementById(el.id)!==el)
         ]""")
         assert not missing_alt and not duplicate_id, (path, width)
+        if path.startswith("apps/") and 761 <= width <= 1023:
+            assert page.locator(".app-kpis").evaluate("e=>getComputedStyle(e).gridTemplateColumns.split(' ').length===2")
+            assert page.locator(".app-kpi strong").evaluate_all("els=>els.every(e=>e.scrollWidth <= e.clientWidth)")
         if overflow > 0:
             print("Horizontal overflow (px)", path, width, overflow)
-            assert width == 768 and overflow <= BASELINE_768.get(path, 0), path
+            assert overflow <= 0, (path, width)
         if "/" not in path:
             assert page.locator("h1").count() == 1, path
             assert page.locator(".mbd-f-subscribe-box input:disabled").count() == 1
             assert page.locator(".mbd-f-subscribe-box button:disabled").count() == 1
             assert page.locator("#newsletter-status").inner_text().endswith("unavailable.")
+            for anchor in ("shipping-delivery","returns-refunds","warranty-policy"):
+                assert page.locator('a[href="terms-and-conditions.html#'+anchor+'"]').count()==1
+            if path == "terms-and-conditions.html":
+                for anchor in ("shipping-delivery","returns-refunds","warranty-policy","penghantaran","pemulangan-bayaran-balik","waranti"):
+                    assert page.locator("#"+anchor).count()==1
 
 
 def read_draft(page):

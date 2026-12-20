@@ -26,9 +26,12 @@ test('40 routes, 15 design demos, 16 business-app demos preserved',async()=>{
  const copied = pages.length + (await files(path.join(root,'assets'))).length + (await files(path.join(root,'demos'))).length + (await files(path.join(root,'apps'))).length;
  assert.equal(list.length,copied+3,'LAUNCH-01 copy plus robots/sitemap/two scoped assets minus retired cart badge');
 });
-test('every demo and app asset copied byte-for-byte from the current branch source',async()=>{
+test('every demo and app file remains byte-for-byte except the approved Barber robots tag',async()=>{
  for(const name of (await files(dist)).filter(f=>/^(demos|apps)\//.test(f))){
-  assert.deepEqual(await readFile(path.join(dist,name)),await readFile(path.join(root,name)),name);
+  const original=await readFile(path.join(root,name));
+  if(name==='demos/barber-01/index.html') {
+   assert.equal(await text(name), original.toString('utf8').replace('<head>','<head>\n<meta name="robots" content="noindex,nofollow">'));
+  } else assert.deepEqual(await readFile(path.join(dist,name)),original,name);
  }
 });
 test('approved original homepage/contact/visual assets are never overwritten by release builder',async()=>{

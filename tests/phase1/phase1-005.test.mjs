@@ -63,12 +63,12 @@ test('Brevo is reserved, with no submission path or fake confirmation',async()=>
  }
  assert.throws(()=>newsletterFooter('',settings),/one original/);
 });
-test('7-year chip copy is consistent and scoped to the approved pages',async()=>{
+test('5-year chip warranty matches the latest owner decision throughout the site',async()=>{
  for (const page of pages) {
   const html=await get(page);
-  assert.doesNotMatch(html,/\b(?:5|five)-year\b/i);
-  const expected={'index.html':1,'product-support.html':3,'order-support.html':4};
-  assert.equal((html.match(/\b(?:7|seven)-year\b/gi)||[]).length,expected[page]??0,page);
+  assert.doesNotMatch(html,/\b(?:7|seven)[- ]year\b|\b(?:7|tujuh) tahun\b/i);
+  const expected={'index.html':1,'product-support.html':3,'order-support.html':4,'terms-and-conditions.html':2};
+  assert.equal((html.match(/\b(?:5|five)-year\b/gi)||[]).length,expected[page]??0,page);
  }
 });
 test('bilingual drafts describe current enquiry channels and disabled checkout',async()=>{

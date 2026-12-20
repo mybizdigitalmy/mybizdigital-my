@@ -41,7 +41,11 @@ for (const rel of pages) {
   let html=await readFile(file,'utf8');
   check(/<head(?:\s[^>]*)?>/i.test(html), `${rel} missing head`);
   if (!html.includes(noindex)) {
-    html=html.replace(/<head(?:\s[^>]*)?>/i,match=>match+'\n'+noindex);
+    const existing=/<meta\b[^>]*\bname=["']robots["'][^>]*>/gi;
+    const matches=html.match(existing) || [];
+    check(matches.length<=1, rel+' duplicate robots meta');
+    html=matches.length ? html.replace(existing,noindex) :
+      html.replace(/<head(?:\s[^>]*)?>/i,match=>match+'\n'+noindex);
     await writeFile(file,html,'utf8');
   }
 }

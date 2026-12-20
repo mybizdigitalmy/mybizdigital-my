@@ -124,6 +124,16 @@ async function main() {
   execFileSync(process.execPath, ['scripts/build-launch.mjs'], { cwd: root, stdio: 'inherit' });
   await copyFile(path.join(root, 'scripts/phase1-site.js'), path.join(dist, 'assets/phase1-site.js'));
   await copyFile(path.join(root, 'scripts/phase1-site.css'), path.join(dist, 'assets/phase1-site.css'));
+  // 761–1023px: keep KPI typography and padding, give values room to fit.
+  // Original demo source and all other viewport rules remain unchanged.
+  const appCss = path.join(dist, 'assets/app-demo.css');
+  await writeFile(appCss, await readFile(appCss, 'utf8') +
+    '\n/* PHASE1-007 tablet KPI fit */\n@media (min-width:761px) and (max-width:1023px){.app-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.app-kpi strong{min-width:0;white-space:normal;overflow-wrap:anywhere}}\n');
+  const barberDemo = path.join(dist, 'demos/barber-01/index.html');
+  const barberHtml = await readFile(barberDemo, 'utf8');
+  assert(!/<meta\b[^>]*name=["']robots["']/i.test(barberHtml), 'Barber robots tag changed; review before rebuilding');
+  await writeFile(barberDemo, replaceOnce(barberHtml, /<head>/,
+    '<head>\n<meta name="robots" content="noindex,nofollow">', 'Barber demo head'));
   const newsletter = JSON.parse(await readFile(path.join(root, 'scripts/phase1-newsletter-config.json'), 'utf8'));
   for (const page of rootPages) {
     const file = path.join(dist, page);

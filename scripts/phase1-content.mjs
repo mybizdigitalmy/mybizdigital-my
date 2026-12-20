@@ -1,10 +1,18 @@
 // Release-output copy only. All policy text remains a draft for owner/legal review.
+import { renderPolicyDrafts, linkPolicyDrafts } from './phase1-policy-drafts.mjs';
 const warrantyCounts = {'index.html': 1, 'product-support.html': 3, 'order-support.html': 4};
 const privacy = [
-  ['2. Personal data we may collect', 'For enquiries we may receive your name, business details, email address, WhatsApp number and any links, messages or files you choose to share. Technical data may include IP addresses, device information and security logs.'],
-  ['2. Data peribadi yang mungkin dikumpulkan', 'Untuk pertanyaan, kami mungkin menerima nama, butiran perniagaan, alamat e-mel, nombor WhatsApp serta pautan, mesej atau fail yang anda kongsikan. Data teknikal mungkin termasuk alamat IP, maklumat peranti dan log keselamatan.'],
-  ['3. Where the data comes from and what is required', 'We receive information from you and from the systems that deliver this site. You can browse without an account. To respond to a request we need your contact details and enough information about your enquiry. Please do not send payment credentials.'],
-  ['3. Sumber data dan maklumat yang diwajibkan', 'Kami menerima maklumat daripada anda dan sistem yang menyediakan laman ini. Anda boleh melayari laman ini tanpa akaun. Untuk menjawab pertanyaan, kami memerlukan maklumat hubungan dan butiran pertanyaan yang mencukupi. Jangan hantar maklumat keselamatan pembayaran.'],
+  ['1. About this notice and our business', 'This notice concerns MYBIZ DIGITAL SOLUTIONS (MyBizDigital), a registered business in Malaysia, and the way we handle personal data for our NFC products, website development and custom software enquiries and orders.'],
+  ['1. Tentang notis dan perniagaan kami', 'Notis ini berkaitan MYBIZ DIGITAL SOLUTIONS (MyBizDigital), sebuah perniagaan berdaftar di Malaysia, dan cara kami mengendalikan data peribadi untuk pertanyaan dan pesanan produk NFC, pembangunan laman web dan perisian tersuai.'],
+  ['4. How and why we use personal data', 'We use information to respond to enquiries, prepare quotations, fulfil confirmed orders or project agreements, provide support, communicate about agreed services, maintain security, and comply with applicable legal obligations. Newsletter marketing is optional and requires separate consent.'],
+  ['4. Tujuan pemprosesan data', 'Kami menggunakan maklumat untuk menjawab pertanyaan, menyediakan sebut harga, memenuhi pesanan atau perjanjian projek yang disahkan, memberi sokongan, berkomunikasi tentang perkhidmatan yang dipersetujui, menjaga keselamatan dan mematuhi kewajipan undang-undang yang terpakai. Pemasaran surat berita adalah pilihan dan memerlukan persetujuan berasingan.'],
+  ['7. Processing outside Malaysia', 'Our providers for hosting, messaging, email and newsletter services may process information outside Malaysia. Contact us for information about the relevant provider and transfer safeguards.'],
+  ['7. Pemprosesan di luar Malaysia', 'Penyedia pengehosan, pemesejan, e-mel dan surat berita kami mungkin memproses maklumat di luar Malaysia. Hubungi kami untuk maklumat tentang penyedia dan langkah perlindungan pemindahan yang berkaitan.'],
+
+  ['2. Personal data we may collect', 'For enquiries we may receive your name, business details, email address, WhatsApp number and any links, messages or files you choose to share. For confirmed orders or projects we may process the order reference, delivery contact and address, payment status and fulfilment records. For optional newsletter requests we may process email, consent and confirmation status. Technical data may include IP addresses, device information and security logs.'],
+  ['2. Data peribadi yang mungkin dikumpulkan', 'Untuk pertanyaan, kami mungkin menerima nama, butiran perniagaan, alamat e-mel, nombor WhatsApp serta pautan, mesej atau fail yang anda kongsikan. Bagi pesanan atau projek yang disahkan, kami mungkin memproses nombor rujukan, maklumat hubungan dan alamat penghantaran, status pembayaran serta rekod pemenuhan pesanan. Bagi permintaan surat berita pilihan, kami mungkin memproses alamat e-mel, persetujuan dan status pengesahan. Data teknikal mungkin termasuk alamat IP, maklumat peranti dan log keselamatan.'],
+  ['3. Where the data comes from and what is required', 'We receive information from you and from the systems that deliver this site. You can browse without an account. To respond to a request we need your contact details and enough information about your enquiry. Newsletter consent is optional and is not required for a quotation or purchase. Please do not send payment credentials.'],
+  ['3. Sumber data dan maklumat yang diwajibkan', 'Kami menerima maklumat daripada anda dan sistem yang menyediakan laman ini. Anda boleh melayari laman ini tanpa akaun. Untuk menjawab pertanyaan, kami memerlukan maklumat hubungan dan butiran pertanyaan yang mencukupi. Persetujuan surat berita adalah pilihan dan tidak diperlukan untuk sebut harga atau pembelian. Jangan hantar maklumat keselamatan pembayaran.'],
   ['5. Google Sign-In and account information', 'Opening a WhatsApp link passes the draft to WhatsApp. Review the details before sending. Customer sign-in and online checkout are unavailable on this site.', '5. WhatsApp enquiries and accounts'],
   ['5. Log Masuk Google dan maklumat akaun', 'Apabila anda membuka pautan WhatsApp, draf mesej dihantar kepada WhatsApp. Semak butiran sebelum menghantar mesej. Log masuk pelanggan dan daftar keluar dalam talian tidak tersedia di laman ini.', '5. Pertanyaan WhatsApp dan akaun'],
   ['6. Service providers and disclosures', 'Website hosting and email providers process technical requests and correspondence. WhatsApp processes messages and links you open under its own privacy policy. We may disclose information where required or permitted by law.',
@@ -15,6 +23,9 @@ const privacy = [
   ['8. Kuki, storan setempat dan perkhidmatan pihak ketiga', 'Penyedia pengehosan dan sumber terbenam mungkin menerima maklumat permintaan teknikal. Anda boleh mengurus kuki dan storan setempat dalam pelayar anda. Laman ini tidak menyediakan troli beli-belah.']
 ];
 const terms = [
+  ['1. Business, website and scope', 'These terms govern use of MyBizDigital.my, operated by MYBIZ DIGITAL SOLUTIONS, a registered Malaysian business. We offer NFC Smart Stands, website development and custom business software. Accepted written quotations or project agreements may set specific terms, subject to applicable law.'],
+  ['1. Perniagaan, laman web dan skop', 'Terma ini digunakan untuk MyBizDigital.my yang dikendalikan oleh MYBIZ DIGITAL SOLUTIONS, sebuah perniagaan berdaftar di Malaysia. Kami menawarkan NFC Smart Stands, pembangunan laman web dan perisian perniagaan tersuai. Sebut harga bertulis yang diterima atau perjanjian projek boleh menetapkan terma khusus, tertakluk pada undang-undang yang terpakai.'],
+
   ['6. Payment security', 'We do not collect payment on this site. Never send card details, banking passwords or one-time codes in an enquiry.'],
   ['6. Keselamatan pembayaran', 'Kami tidak menerima bayaran di laman ini. Jangan hantar butiran kad, kata laluan perbankan atau kod sekali guna dalam pertanyaan.'],
   ['2. Accounts and verification', 'You can browse and request a quotation without creating an account. Customer registration and sign-in are unavailable on this site.'],
@@ -37,7 +48,11 @@ function policyDraft(html, changes) {
   }
   return html.replace('through the public enquiry form', 'in your enquiry')
     .replace('melalui borang pertanyaan awam', 'dalam pertanyaan anda')
-    .replace('Last revised: 27 October 2026', 'Draft for review / Draf untuk semakan');
+    .replace('Last revised: 27 October 2026', 'Draft for review / Draf untuk semakan')
+    .replace('The revision date is displayed above.', 'The approved effective date will be stated when this draft is finalized.')
+    .replace('Tarikh semakan dipaparkan di atas.', 'Tarikh kuat kuasa yang diluluskan akan dinyatakan apabila draf ini dimuktamadkan.')
+    .replace('enquiries, contractual services, account administration, security', 'enquiries, contractual services, security')
+    .replace('pertanyaan, perkhidmatan kontrak, pengurusan akaun, keselamatan', 'pertanyaan, perkhidmatan kontrak, keselamatan');
 }
 
 export function phase1Content(page, html) {
@@ -45,10 +60,11 @@ export function phase1Content(page, html) {
   if ((html.match(warranty)?.length ?? 0) !== (warrantyCounts[page] ?? 0)) {
     throw Error('Review changed warranty text on ' + page);
   }
-  html = html.replace(warranty, value => value.replace('5', '7').replace('five', 'seven'))
-    .replaceAll('aria-label="Open MyBizDigital enquiry form"', 'aria-label="Contact MyBizDigital at support@mybizdigital.my"');
+  html = html.replaceAll('aria-label="Open MyBizDigital enquiry form"', 'aria-label="Contact MyBizDigital at support@mybizdigital.my"');
   if (page === 'privacy-policy.html') html = policyDraft(html, privacy);
-  if (page === 'terms-and-conditions.html') html = policyDraft(html, terms);
+  if (page === 'terms-and-conditions.html') html = renderPolicyDrafts(policyDraft(html, terms));
+  html = linkPolicyDrafts(html);
+  if (/\b(?:7|seven)[- ]year\b|\b(?:7|tujuh) tahun\b/i.test(html)) throw Error('Superseded warranty text: ' + page);
   if (page === 'index.html') {
     const organization = {
       '@context': 'https://schema.org', '@type': 'Organization',

@@ -24,7 +24,11 @@ test('staging build applies noindex to every page, preserves source, and product
  execFileSync(process.execPath,['scripts/build-phase1-staging.mjs'],{cwd:root,stdio:'pipe'});
  const pages=(await walk(dist)).filter(p=>p.endsWith('.html'));
  assert.equal(pages.length,40);
- for(const page of pages)assert.match(await read(page),/<meta name="robots" content="noindex,nofollow,noarchive">/i,page);
+ for(const page of pages){
+  const html=await read(page);
+  assert.match(html,/<meta name="robots" content="noindex,nofollow,noarchive">/i,page);
+  assert.equal((html.match(/<meta\b[^>]*name=["']robots["']/gi)||[]).length,1,page);
+ }
  assert.equal(await read('robots.txt'),'User-agent: *\nDisallow: /\n');
  assert.ok(!(await walk(dist)).includes('sitemap.xml'));
  for(const p of protectedFiles)assert.equal(dig(await readFile(path.join(root,p))),before[p],`modified source: ${p}`);
