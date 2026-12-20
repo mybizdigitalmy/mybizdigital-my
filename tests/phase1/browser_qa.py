@@ -40,6 +40,11 @@ def page_checks(page, paths, width):
             assert overflow <= 0, (path, width)
         if "/" not in path:
             assert page.locator("h1").count() == 1, path
+            icons = page.locator("#mbd-site-footer .mbd-f-socials a")
+            assert icons.count() == 5
+            tiktok = page.get_by_role("link", name="MyBizDigital on TikTok")
+            assert tiktok.is_visible() and tiktok.get_attribute("href") == "https://www.tiktok.com/@mybizdigital1"
+            assert icons.evaluate_all("els=>els.every(e=>e.offsetTop===els[0].offsetTop && e.getBoundingClientRect().right<=innerWidth)"), path
             assert page.locator(".mbd-f-subscribe-box input:disabled").count() == 1
             assert page.locator(".mbd-f-subscribe-box button:disabled").count() == 1
             assert page.locator("#newsletter-status").inner_text().endswith("unavailable.")
@@ -54,6 +59,29 @@ def read_draft(page):
     draft = page.evaluate("window.opened.pop()")
     assert draft.startswith("https://wa.me/601128194900?text=")
     return parse_qs(urlsplit(draft).query)["text"][0]
+
+
+def gallery_checks(page):
+    cards = page.locator("#products [data-product-card]")
+    assert cards.count() == 5
+    for card in cards.all():
+        assert card.evaluate("""card => {
+            const media = card.querySelector('[data-product-media]');
+            return [card, media, ...media.querySelectorAll('button, svg, img')].every(
+                el => getComputedStyle(el).webkitTapHighlightColor === 'rgba(0, 0, 0, 0)'
+            ) && getComputedStyle(media).userSelect === 'none'
+              && getComputedStyle(card.querySelector('.product-name')).userSelect !== 'none';
+        }""")
+        next_button = card.locator("[data-gallery-next]")
+        previous = card.locator("[data-gallery-prev]")
+        next_button.dblclick()
+        assert card.get_attribute("data-current-view") == "2"
+        assert page.evaluate("getSelection().isCollapsed")
+        previous.click()
+        assert card.get_attribute("data-current-view") == "1"
+        previous.press("Enter")
+        assert card.get_attribute("data-current-view") == "0"
+        assert previous.evaluate("el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'")
 
 
 def product_checks(page):
@@ -135,6 +163,7 @@ if __name__ == "__main__":
             page_checks(tab, routes, width)
             tab.goto(ORIGIN + "/index.html?newsletter=confirmed")
             assert tab.locator("#newsletter-status").inner_text().endswith("unavailable.")
+            gallery_checks(tab)
             product_checks(tab)
             mock_newsletter(tab)
             assert not errors, errors

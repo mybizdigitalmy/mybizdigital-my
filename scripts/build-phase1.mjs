@@ -37,6 +37,14 @@ function preserveNavigationWithoutCommerce(html) {
   assert(!/href="(?:index\.html)?#(?:login|signup|cart|checkout)"/.test(html), 'account or cart navigation route remains');
   return html;
 }
+function addTikTokProfile(html) {
+  const socials = /<nav\b[^>]*class="mbd-f-socials"[^>]*>[\s\S]*?<\/nav>/g;
+  return replaceOnce(html, socials, nav => {
+    assert(!/tiktok\.com/i.test(nav), 'TikTok profile already present in footer');
+    const link = `<a href="https://www.tiktok.com/@mybizdigital1" target="_blank" rel="noopener noreferrer" aria-label="MyBizDigital on TikTok" title="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2h3.5A5.5 5.5 0 0 0 22 7.5V11a9 9 0 0 1-5.5-1.88v6.38A6.5 6.5 0 1 1 10 9v3.5a3 3 0 1 0 3 3Z"/></svg></a>`;
+    return nav.replace('</nav>', link + '\n    </nav>');
+  }, 'footer social navigation');
+}
 function addPhase1Assets(html) {
   assert(html.includes('</head>') && html.includes('</body>'), 'missing standard HTML head/body');
   html = html.replace('</head>', '<link rel="stylesheet" href="assets/phase1-site.css"></head>');
@@ -142,6 +150,7 @@ async function main() {
     if (page === 'index.html') html = phase1Home(html);
     if (page === 'contact.html') html = phase1Contact(html);
     html = phase1Content(page, html);
+    html = addTikTokProfile(html);
     html = newsletterFooter(html, newsletter);
     html = addPhase1Assets(html);
     await writeFile(file, html, 'utf8');

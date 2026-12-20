@@ -65,3 +65,10 @@
 .mbd-marquee-section .mbd-phase1-review-scroll .mbd-marquee-card *{cursor:grab!important}
 .mbd-marquee-section .mbd-phase1-review-scroll:active .mbd-marquee-card,
 .mbd-marquee-section .mbd-phase1-review-scroll:active .mbd-marquee-card *{cursor:grabbing!important}
+
+/* The browser can highlight the whole pointer card, not just the tapped arrow. */
+#products [data-product-card]{-webkit-tap-highlight-color:transparent}
+#products [data-product-media]{-webkit-user-select:none;user-select:none}
+#products [data-product-media] img{-webkit-user-drag:none}
+#products [data-product-media] button{touch-action:manipulation}
+#products [data-product-media] button:focus-visible{outline:2px solid #252525;outline-offset:2px;box-shadow:0 0 0 2px #fff}

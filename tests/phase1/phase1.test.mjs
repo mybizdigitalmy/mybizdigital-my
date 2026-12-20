@@ -122,3 +122,26 @@ test('generated public output excludes repository metadata, secrets, build confi
   assert.ok(!/\.(?:key|pem|bak|zip|sql|map|mjs|md|json)$/i.test(file),'sensitive file type: '+file);
  }
 });
+
+test('all nine footers retain their profiles and add one accessible TikTok link', async () => {
+  for (const page of pages) {
+    const html = await text(page);
+    const footer = html.match(/<footer\b[^>]*id="mbd-site-footer"[^>]*>[\s\S]*?<\/footer>/)?.[0];
+    const social = footer?.match(/<nav\b[^>]*class="mbd-f-socials"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+    assert.ok(social, page);
+    assert.equal((social.match(/<a\b/g) || []).length, 5, page);
+    for (const network of ['YouTube', 'Instagram', 'Facebook', 'LinkedIn', 'TikTok']) {
+      assert.ok(social.includes('aria-label="MyBizDigital on ' + network + '"'), page + ' ' + network);
+    }
+    assert.equal(html.split('https://www.tiktok.com/@mybizdigital1').length, 2, page);
+    assert.match(social, /<a href="https:\/\/www\.tiktok\.com\/@mybizdigital1" target="_blank" rel="noopener noreferrer"[^>]*><svg [^>]*aria-hidden="true"/);
+  }
+});
+
+test('tap suppression stays on product cards, selection guards on media and keyboard focus visible', async () => {
+  const css = await text('assets/phase1-site.css');
+  assert.match(css, /#products \[data-product-card\]\s*\{[^}]*-webkit-tap-highlight-color:\s*transparent/);
+  assert.match(css, /#products \[data-product-media\]\s*\{[^}]*user-select:\s*none/);
+  assert.match(css, /#products \[data-product-media\] button:focus-visible\s*\{[^}]*outline:\s*2px solid/);
+  assert.doesNotMatch(css, /#products \[data-product-card\]\s*\{[^}]*user-select:\s*none/);
+});
