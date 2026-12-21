@@ -12,13 +12,18 @@ await cp(path.join(cwd, 'dist'), preview, {recursive: true});
 const script = `if (location.protocol === 'file:') {
   // Owner-only visual proof. No unverified rating in either Hosting build.
   const heading = document.getElementById('mbd-comments-title');
-  if (heading && location.hash === '#rating-proof') {
+  if (heading) {
     const label = document.createElement('p');
-    label.textContent = 'Design preview · Rating unverified';
+    label.textContent = 'Design preview · Sample reviews, rating unverified';
     label.style.cssText = 'margin:0 0 12px;color:#655023;font-size:13px;text-align:center';
     heading.before(label);
     heading.textContent = 'Rated 5.0 by First-Time Buyers';
-    requestAnimationFrame(() => heading.scrollIntoView({block:'center'}));
+    const section = heading.closest('#comments');
+    for (const tag of section.querySelectorAll('.mbd-example-label')) {
+      tag.className = 'mbd-marquee-stars';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.textContent = '★★★★★';
+    }
   }
   (${prepareNewsletter.toString()})(document.querySelector('.mbd-f-newsletter'), null);
 }`;
@@ -29,6 +34,3 @@ for (const file of (await readdir(preview)).filter(x => x.endsWith('.html'))) {
   await writeFile(name, html.replace('</body>', '<script defer src="assets/local-check.js"></script></body>'));
 }
 console.log(preview);
-// Separate click target so opening index.html always shows the release candidate.
-await writeFile(path.join(preview, 'Rating-Preview.html'),
-  '<!doctype html><meta charset="utf-8"><title>Owner design review</title><a href="index.html#rating-proof">View unverified rating design</a><script>location.replace("index.html#rating-proof")</script>');

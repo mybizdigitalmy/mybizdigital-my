@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFile, rm} from 'node:fs/promises';
+import path from 'node:path';
+import vm from 'node:vm';
+import {buildFixture} from './build-fixture.mjs';
+
+test('local homepage shows the labelled design and stars without a hash, Hosting remains unaffected', async t => {
+  const root = await buildFixture();
+  const preview = execFileSync(process.execPath, ['scripts/build-local-preview.mjs'], {cwd: root,encoding:'utf8'}).trim();
+  assert.ok(path.basename(preview).startsWith('mbd-review-'));
+  t.after(()=>rm(preview,{recursive:true,force:true}));
+  const read = name => readFile(path.join(preview,name),'utf8');
+  const html = await read('index.html');
+  assert.ok(html.includes('src="assets/local-check.js"'));
+  const source = await read('assets/local-check.js');
+  const cards = Array.from(html.matchAll(/class="mbd-example-label"/g),()=>({setAttribute(){}}));
+  assert.equal(cards.length,60);
+  const title = {closest:()=>({querySelectorAll:()=>cards}),before(el){this.label=el.textContent;}};
+  const box = {querySelector:()=>({addEventListener(){}}),setAttribute(){}};
+  const footer = {querySelector:q=>q.endsWith('box')?box:{style:{},replaceWith(){}}};
+  const document = {getElementById:()=>title,createElement:()=>({style:{},querySelector:()=>({})}),querySelector:()=>footer};
+  vm.runInNewContext(source,{location:{protocol:'https:'},document});
+  assert.equal(title.textContent,undefined);
+  vm.runInNewContext(source,{location:{protocol:'file:'},document});
+  assert.equal(title.textContent,'Rated 5.0 by First-Time Buyers');
+  assert.match(title.label,/rating unverified/);
+  assert.ok(cards.every(c=>c.className==='mbd-marquee-stars' && c.textContent==='★★★★★'));
+  const hosting = await readFile(path.join(root,'dist/index.html'),'utf8');
+  assert.doesNotMatch(hosting,/local-check\.js|Rated 5\.0 by First-Time Buyers/);
+});
