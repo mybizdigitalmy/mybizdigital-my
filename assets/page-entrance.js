@@ -85,34 +85,69 @@
   if(document.readyState==='complete') watchTitles();
   else document.addEventListener('DOMContentLoaded',watchTitles,{once:true});
 
-  /* Apply to footer text when the footer enters the viewport, not to its
-     static black background, its existing character-roll links or buttons. */
+  // Reveal each footer item when it reaches the viewport. A tall phone footer
+  // can span several screens. Keep the form, live status and hover links intact.
   const footer=document.getElementById('mbd-site-footer');
-  if(!footer) return;
-  const selectors = [
-    ['.mbd-f-title',80,17],
-    ['.mbd-f-subtitle',240,6],
-    ['.mbd-f-col-title',220,17],
-    ['.mbd-f-contact-label',200,15],
-  ];
-  let footerEls=[];
-  selectors.forEach(([selector,delay,step])=>{
-    footer.querySelectorAll(selector).forEach(el=>{
-      const result=prepare(el,delay,step);
-      if(result)footerEls.push(result);
-    });
-  });
-  const revealFooter=()=>{
-    requestAnimationFrame(()=>footerEls.forEach(el=>el.classList.add('mbd-rise-visible')));
-  };
-  if(typeof IntersectionObserver==='undefined'){
-    revealFooter();
-  }else{
-    const observer=new IntersectionObserver(entries=>{
-      if(entries.some(e=>e.isIntersecting)){
-        revealFooter();observer.disconnect();
+  if(!footer || typeof IntersectionObserver==='undefined') return;
+  const pending=new Map();
+  const running=new Map();
+  const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+      if(!isIntersecting || !pending.has(target)) continue;
+      const {delay,step}=pending.get(target);
+      pending.delete(target);
+      observer.unobserve(target);
+      if(motion?.matches || target.contains(document.activeElement)) continue;
+      if(step && prepare(target,delay,step)){
+        requestAnimationFrame(()=>requestAnimationFrame(()=>target.classList.add('mbd-rise-visible')));
+      }else if(target.animate){
+        const animation=target.animate([
+          {opacity:0,transform:'translateY(14px)'},
+          {opacity:1,transform:'translateY(0)'}
+        ],{duration:610,delay,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'});
+        running.set(target,animation);
+        animation.onfinish=animation.oncancel=()=>running.delete(target);
       }
-    },{threshold:0.05,rootMargin:'0px 0px -30px 0px'});
-    observer.observe(footer);
+    }
+    if(!pending.size) observer.disconnect();
+  },{threshold:0});
+  const groups=[
+    ['.mbd-f-title',0,17],
+    ['.mbd-f-subtitle',130,6],
+    ['.mbd-f-newsletter',100],
+    ['.mbd-f-wordmark',0],
+    ['.mbd-f-contact-label',50,15],
+    ['.mbd-f-contact-link',95],
+    ['.mbd-f-socials > a',125],
+    ['.mbd-f-col-title',0,17],
+    ['.mbd-f-nav > *',75],
+    ['.mbd-f-bottom > *',0]
+  ];
+  for(const [selector,base,step] of groups){
+    footer.querySelectorAll(selector).forEach(el=>{
+      const row=Array.from(el.parentElement.children).indexOf(el);
+      const delay=base+(step ? 0 : Math.min(row,4)*36);
+      pending.set(el,{delay,step});
+      observer.observe(el);
+    });
   }
+  // Focused controls must always be visible, even during the stagger.
+  footer.addEventListener('focusin',event=>{
+    for(const target of pending.keys()){
+      if(target.contains(event.target)){
+        pending.delete(target);
+        observer.unobserve(target);
+      }
+    }
+    for(const [target,animation] of running){
+      if(target.contains(event.target)) animation.cancel();
+    }
+  });
+  motion?.addEventListener?.('change',event=>{
+    if(!event.matches) return;
+    observer.disconnect();
+    pending.clear();
+    for(const animation of running.values()) animation.cancel();
+  });
 })();
