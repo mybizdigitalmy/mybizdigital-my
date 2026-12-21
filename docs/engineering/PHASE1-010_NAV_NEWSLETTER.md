@@ -1,0 +1,9 @@
+# PHASE1-010 · Navigation, feedback and newsletter
+
+Parent 8258864f79356f5c38920fc25dd0b295cfc29e97. No infrastructure changes.
+
+- Restore the original desktop Inter 15px/500, 31px gaps and mobile styles by removing the 009 navigation overrides. Reserve an estimated 226px of flexible space in the empty desktop action group to approximate the original cart, login and signup footprint. No commerce controls restored. Check FAQ visibility, hover, scroll and Services at 1024px and above. Compare at equal viewport and zoom.
+- Keep the original review heading typography and owner subtitle. The old 5.0 first-time buyer claim lacks supporting records. Use the neutral heading and label fictional cards as examples in place of stars. No rating schema. The local design proof is excluded from Hosting.
+- Run node scripts/build-local-preview.mjs to generate an isolated temporary review folder. Open index.html via file URL to validate the email and consent locally without sending or saving anything. Rating-Preview.html opens the explicitly marked, unverified headline mockup. Never publish this folder.
+- The static Hosting build stays disabled. The same-origin POST client and staging-only server adapter are tested together with mocked provider responses. The handler expects a Firebase-style rawBody, trusted origin, server secret getter and mandatory abuse-control callback. It sends Brevo DOI requests for list 3 and template 5. No deployable function, credentials, routing, persistent consent evidence or active bot/rate-limit service is provisioned. Do not enable until these controls and the staging budget are approved. Verify duplicate handling, errors, email delivery, click-through, consent, list placement and unsubscribe with an authorized test inbox before release.
+- Local regression suite 61 passed. Staging-mode build differs from 009 only in index.html and assets/phase1-site.css. Chromium unavailable, so browser layout and device validation remain open.

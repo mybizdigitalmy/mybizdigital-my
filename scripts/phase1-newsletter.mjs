@@ -13,10 +13,9 @@ export function newsletterFooter(html, settings) {
 <span id="newsletter-status" class="mbd-f-subscribe-note" role="status" aria-atomic="true">Newsletter sign-ups are currently unavailable.</span>`);
 }
 
-// Offline integration seam. Never imported into the public build. The future
-// transport must call a trusted backend and return only a generic DOI status.
+// The public static build stays disabled. Preview validation never submits data.
 export function prepareNewsletter(footer, requestConfirmation) {
-  if (typeof requestConfirmation !== 'function') throw Error('Missing newsletter transport');
+  if (requestConfirmation !== null && typeof requestConfirmation !== 'function') throw Error('Missing newsletter transport');
   const box = footer.querySelector('.mbd-f-subscribe-box');
   const email = box.querySelector('input');
   const button = box.querySelector('button');
@@ -26,7 +25,8 @@ export function prepareNewsletter(footer, requestConfirmation) {
   consent.innerHTML = '<input type="checkbox" required> <span>I agree to receive product updates and promotions by email via Brevo. I can unsubscribe at any time. See our <a href="privacy-policy.html">Privacy Policy</a>.</span>';
   footer.querySelector('.mbd-phase1-newsletter-unavailable').replaceWith(consent);
   const check = consent.querySelector('input');
-  const prompt = 'Check your email to complete sign-up after you request updates.';
+  const preview = requestConfirmation === null;
+  const prompt = preview ? 'Local preview only. No email will be sent.' : 'Check your email to complete sign-up after you request updates.';
   function status(message, accepted = false) {
     note.textContent = message;
     note.style.color = accepted ? '#73cfa6' : '';
@@ -36,6 +36,10 @@ export function prepareNewsletter(footer, requestConfirmation) {
   email.disabled = button.disabled = false;
   async function submit() {
     if (button.disabled || !email.reportValidity() || !check.reportValidity()) return;
+    if (preview) {
+      status('Local check passed. No email sent or subscription created.');
+      return;
+    }
     email.disabled = check.disabled = button.disabled = true;
     status('Requesting confirmation…');
     try {
@@ -58,4 +62,18 @@ export function prepareNewsletter(footer, requestConfirmation) {
     }
   });
   button.addEventListener('click', submit);
+}
+
+// Only attach after the staging endpoint and its abuse controls are approved.
+export function requestNewsletterConfirmation(payload, transport = fetch) {
+  return transport('/api/newsletter', {
+    method: 'POST', mode: 'same-origin', redirect: 'error', credentials: 'omit',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000)
+  }).then(async response => {
+    if (response.status !== 202 || (await response.json()).status !== 'accepted') {
+      throw Error('Confirmation unavailable');
+    }
+    return {status: 'accepted'};
+  });
 }

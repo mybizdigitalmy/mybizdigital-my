@@ -27,11 +27,13 @@ test('PHASE1-005: product details regular price is subtle and promotional price 
  assert.match(js,/optionBMessage\(product\)/);
  assert.match(js,/Table \$\{String\(table\)\.padStart\(2, '0'\)\}/);
 });
-test('PHASE1-005: sample review disclosure is explicit and repetitive labels are removed',async()=>{
+test('PHASE1-005: original subtitle and individually identified examples without buyer ratings',async()=>{
  const html=await get('index.html');
  assert.match(html,/NFC Experiences in Everyday Business/);
  assert.doesNotMatch(html,/Rated 5\.0 by First-Time Buyers/);
- assert.match(html,/fictional, not verified customer reviews/);
+ assert.ok(html.includes('>How MyBizDigital NFC Smart Stands support reviews, social engagement and digital menus.</p>'));
+ assert.doesNotMatch(html,/Illustrative feedback for preview only|Sample business feedback scenarios only|class="mbd-marquee-stars"/);
+ assert.equal(html.split('<span class="mbd-example-label">Example</span>').length-1,60);
  assert.equal((html.match(/ · Illustrative<\/span>/g)||[]).length,0);
  assert.equal((html.match(/class="mbd-marquee-card"/g)||[]).length,60);
  assert.equal((html.match(/class="mbd-marquee-set"/g)||[]).length,2,'source loop preserved; third set added at runtime');

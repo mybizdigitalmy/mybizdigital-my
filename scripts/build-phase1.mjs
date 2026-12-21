@@ -89,12 +89,16 @@ function phase1005Home(html) {
   html = replaceOnce(html, 'Rated 5.0 by First-Time Buyers', 'NFC Experiences in Everyday Business', 'review heading');
   html = replaceOnce(html,
     'How MyBizDigital NFC Smart Stands support reviews, social engagement and digital menus. Illustrative feedback for preview only.',
-    'Sample business feedback scenarios only. The comments and business names shown are fictional, not verified customer reviews.', 'review disclosure');
+    'How MyBizDigital NFC Smart Stands support reviews, social engagement and digital menus.', 'review subtitle');
   const labels = (html.match(/ · Illustrative<\/span>/g) || []).length;
   assert(labels === 60, `expected 60 sample industry labels across two sets, found ${labels}`);
   html = html.replace(/ · Illustrative<\/span>/g, '</span>');
   html = html.replace(/aria-label="Illustrative ([^"]+) feedback"/g, 'aria-label="Sample $1 feedback"');
-  html = html.replace(/aria-label="Five stars, illustrative"/g, 'aria-hidden="true"');
+  // Preserve the original cards and moving lane. Mark each fictional example
+  // where it appears instead of implying a real buyer score.
+  const stars = '<span class="mbd-marquee-stars" aria-label="Five stars, illustrative">★★★★★</span>';
+  assert(html.split(stars).length === 61, 'unexpected sample card markup');
+  html = html.replaceAll(stars, '<span class="mbd-example-label">Example</span>');
   html = html.replace('aria-label="Scrolling illustrative feedback in Bahasa Malaysia and Malaysian English"',
     'aria-label="Sample business feedback scenarios. Scroll horizontally or use the left and right arrow keys."');
   return html;

@@ -73,6 +73,17 @@
 #products [data-product-media] button{touch-action:manipulation}
 #products [data-product-media] button:focus-visible{outline:2px solid #252525;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 
+/* PHASE1-010: original shell owns the 15px/500 links, 31px gaps, rollover
+   and mobile menu. Reserve the old action group's space on wide screens.
+   Only this empty space shrinks when the available width is tight. */
+@media (min-width: 1024px) {
+  .site-header .nav-right { flex: 0 1 226px; min-width: 0; }
+  .site-header .desktop-nav { flex: none; white-space: nowrap; }
+}
+.mbd-marquee-card .mbd-example-label {
+  font-size: 12px; font-weight: 500; line-height: 1.25; color: #62666d;
+}
+
 /* PHASE1-009 — owner-approved Option C Refined.
    Reference measurements at 1363 CSS px, adapted to the existing MyBizDigital
    breakpoints. Loaded only by the nine Phase 1 main pages, never demo routes.
@@ -94,16 +105,6 @@ html {
   text-size-adjust: 100%;
 }
 #mbd-site-footer { font-family: var(--font-global); }
-.site-header .desktop-nav :is(.nav-link, .nav-action) {
-  font-size: 13px;
-  font-weight: 450;
-  letter-spacing: -0.56px;
-}
-/* Keep the original mobile menu font sizes and touch targets. */
-.site-header :is(.mobile-nav-link, .mobile-services-btn) {
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
 .hero-section .hero-title,
 .library-page .library-hero h1,
 .mbd-contact-page .mbd-contact-main h1,
@@ -133,7 +134,6 @@ html {
 .social-proof .trusted-title,
 .products-section .products-title,
 .hiw .hiw-title,
-.mbd-marquee-section .mbd-marquee-heading h2,
 .mbd-faq-section .mbd-extras-intro h2,
 .library-page .library-intro h2,
 .library-page .library-support h2,
