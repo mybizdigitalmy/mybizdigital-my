@@ -44,6 +44,10 @@ export function prepareNewsletter(footer, requestConfirmation) {
     status('Requesting confirmation…');
     try {
       const result = await requestConfirmation({email: email.value.trim(), consent: true});
+      if (result?.status === 'challenge') {
+        status('Please wait for the security check, then try again.');
+        return;
+      }
       if (result?.status !== 'accepted') throw Error('Request not accepted');
       email.value = '';
       check.checked = false;
@@ -69,7 +73,7 @@ export function requestNewsletterConfirmation(payload, transport = fetch) {
   return transport('/api/newsletter', {
     method: 'POST', mode: 'same-origin', redirect: 'error', credentials: 'omit',
     headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(10000)
+    signal: AbortSignal.timeout(16000)
   }).then(async response => {
     if (response.status !== 202 || (await response.json()).status !== 'accepted') {
       throw Error('Confirmation unavailable');

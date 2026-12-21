@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {buildFixture} from './build-fixture.mjs';
 
-test('local homepage shows the labelled design and stars without a hash, Hosting remains unaffected', async t => {
+test('local homepage shows the owner design and stars without a hash, Hosting remains unaffected', async t => {
   const root = await buildFixture();
   const preview = execFileSync(process.execPath, ['scripts/build-local-preview.mjs'], {cwd: root,encoding:'utf8'}).trim();
   assert.ok(path.basename(preview).startsWith('mbd-review-'));
@@ -25,7 +25,7 @@ test('local homepage shows the labelled design and stars without a hash, Hosting
   assert.equal(title.textContent,undefined);
   vm.runInNewContext(source,{location:{protocol:'file:'},document});
   assert.equal(title.textContent,'Rated 5.0 by First-Time Buyers');
-  assert.match(title.label,/rating unverified/);
+  assert.equal(title.label, undefined);
   assert.ok(cards.every(c=>c.className==='mbd-marquee-stars' && c.textContent==='★★★★★'));
   const hosting = await readFile(path.join(root,'dist/index.html'),'utf8');
   assert.doesNotMatch(hosting,/local-check\.js|Rated 5\.0 by First-Time Buyers/);
