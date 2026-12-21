@@ -8,6 +8,7 @@ import { readFile, writeFile, copyFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { newsletterFooter } from './phase1-newsletter.mjs';
+import { bindGallerySwipe } from './phase1-gallery.mjs';
 import { phase1Content } from './phase1-content.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -63,7 +64,27 @@ function fixProductSchema(html) {
     return full;
   });
 }
+function phase1013Home(html) {
+  const marks = new Map([
+    ['Klinik Harmoni','KH'], ['Urban Cut Barbershop','UC'], ['Kak Ina Tomyam','KI'],
+    ['Artisan Roast','AR'], ['Klinik Pergigian Senyum','KS'], ['Bloom &amp; Bean Café','BB'],
+    ['PrimeCare Pharmacy','PC'], ['GlowLab Beauty','G'], ['FitCore Studio','FC'],
+    ['Happy Paws Vet','HP'], ['Fresh Basket Grocer','FB'], ['Pixel Print House','PP']
+  ]);
+  let count = 0;
+  html = html.replace(/<span class="business-name">([^<]+)<\/span>/g, (label, name) => {
+    const mark = marks.get(name);
+    assert(mark, 'Missing business mark for ' + name);
+    count++;
+    return `<span class="business-mark" data-mark="${mark}" aria-hidden="true">${mark}</span>` + label;
+  });
+  assert(count === 4 * marks.size, 'Unexpected slider length');
+  html = replaceOnce(html, '    let touchStartX = null;', '', 'legacy gallery state');
+  return replaceOnce(html, /    media\.addEventListener\('touchstart',[\s\S]*?(?=    show\(0\);)/,
+    () => `    (${bindGallerySwipe.toString()})(media, delta => show(index + delta));\n\n`, 'product swipe handlers');
+}
 function phase1Home(html) {
+  html = phase1013Home(html);
   html = replaceOnce(html, /<script id="mbd-purchase-js-v193">[\s\S]*?<\/script>/, '', 'legacy transactional script');
   html = replaceOnce(html,
     /<a class="btn btn-secondary" href="contact\.html" data-mbd-enquiry="general" id="quote">Request Business Quote<\/a>/,

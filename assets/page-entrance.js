@@ -54,6 +54,37 @@
     introEls.forEach(el=>el.classList.add('mbd-rise-visible'));
   }));
 
+  // Observe after the page scripts have populated titles and collected product names.
+  // Keep interactive headings and title text inside mockups intact.
+  function watchTitles(){
+    if(typeof IntersectionObserver==='undefined') return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const {target, isIntersecting} of entries){
+        if(!isIntersecting) continue;
+        observer.unobserve(target);
+        if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) continue;
+        // Retain exact text nodes and wrapping for cards, links and long titles.
+        const split = target.matches('h1,h2') && !target.children.length &&
+          !/\S{15,}/.test(target.textContent);
+        if(split && prepare(target,0,12)){
+          requestAnimationFrame(()=>requestAnimationFrame(()=>target.classList.add('mbd-rise-visible')));
+        }else{
+          target.animate?.([
+            {opacity:0, transform:'translateY(0.65em)',clipPath:'inset(0 0 100% 0)'},
+            {opacity:1, transform:'translateY(0)',clipPath:'inset(-12% 0 -15% 0)'}
+          ],{duration:650,easing:'cubic-bezier(.16,1,.3,1)'});
+        }
+      }
+    },{threshold:0,rootMargin:'0px 0px -12px 0px'});
+    document.querySelectorAll('h1,h2,h3,h4,h5,h6,.card-name').forEach(el=>{
+      if(!el.closest('#mbd-site-footer,.hero-title,[data-mbd-rise-ready],[data-split-ready],.mock-site,[role="dialog"]')){
+        observer.observe(el);
+      }
+    });
+  }
+  if(document.readyState==='complete') watchTitles();
+  else document.addEventListener('DOMContentLoaded',watchTitles,{once:true});
+
   /* Apply to footer text when the footer enters the viewport, not to its
      static black background, its existing character-roll links or buttons. */
   const footer=document.getElementById('mbd-site-footer');

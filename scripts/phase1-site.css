@@ -73,6 +73,51 @@
 #products [data-product-media] button{touch-action:manipulation}
 #products [data-product-media] button:focus-visible{outline:2px solid #252525;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 
+/* PHASE1-013: phone benefits follow the original two-column grid. */
+@media (max-width:767px) {
+  .hero-section .trust-benefits .trust-benefit {align-items:flex-start}
+  .hero-section .trust-benefits .trust-check {margin-top:3px}
+  .hero-section .trust-benefits .trust-benefit:last-child {grid-column:1 / -1;justify-self:start}
+}
+
+/* Let the media consume sideways swipes without trapping scroll or pinch zoom. */
+#products [data-product-media] {touch-action:pan-y pinch-zoom;overscroll-behavior-x:contain}
+html:has(#products [data-product-media]), body:has(#products [data-product-media]) {overflow-x:clip}
+
+/* Locally typeset marks for the twelve names, shared by all four loop groups. */
+.social-proof .business-rail {padding-block:22px}
+.business-rail .business-item {color:#65676c;gap:11px}
+.business-rail .business-name {font-size:17px;font-weight:750;letter-spacing:-.035em}
+.business-rail .business-type {font-size:13px;font-weight:650;color:#73757a}
+.business-mark {
+  display:inline-grid;place-items:center;box-sizing:border-box;width:40px;height:40px;
+  font:800 17px/1 Inter,system-ui,sans-serif;letter-spacing:-.075em;
+  padding-right:.075em;background:#65676c;color:white;border-radius:11px;
+}
+.business-mark[data-mark="KH"] {clip-path:polygon(33% 0,67% 0,67% 22%,100% 22%,100% 78%,67% 78%,67% 100%,33% 100%,33% 78%,0 78%,0 22%,33% 22%);border-radius:0;font-size:14px}
+.business-mark[data-mark="UC"] {border-radius:50%;background:white;color:inherit;border:3px double;transform:rotate(-9deg)}
+.business-mark[data-mark="KI"] {border-radius:50% 50% 10% 10%;font:italic bold 23px Georgia,serif}
+.business-mark[data-mark="AR"] {border-radius:50%;font:700 19px Georgia,serif}
+.business-mark[data-mark="KS"] {background:none;color:inherit;border:2px solid;border-radius:10px 10px 50% 50%}
+.business-mark[data-mark="BB"] {border-radius:50% 8% 50% 8%;font:italic bold 19px Georgia,serif}
+.business-mark[data-mark="PC"] {background:none;color:inherit;border:2px solid;border-radius:20px 5px;font-size:16px}
+.business-mark[data-mark="G"] {background:none;color:inherit;font:italic bold 35px Georgia,serif;border-bottom:2px solid;border-radius:50%}
+.business-mark[data-mark="FC"] {clip-path:polygon(17% 8%,100% 8%,83% 92%,0 92%);border-radius:0;font-style:italic}
+.business-mark[data-mark="HP"] {border-radius:50% 50% 32% 32%;font-size:15px;box-shadow:inset 0 0 0 3px #e7e8ea}
+.business-mark[data-mark="FB"] {border-radius:4px 4px 50% 50%;background:none;border:2px solid;color:inherit;font:700 18px Georgia,serif}
+.business-mark[data-mark="PP"] {border-radius:2px;box-shadow:4px 4px #c4c6ca;font:bold 19px monospace}
+@media(max-width:767px){
+  .social-proof .business-rail {padding-block:18px}
+  .business-rail .business-name {font-size:16px}
+  .business-rail .business-type {font-size:12px}
+  .business-rail .business-mark {width:36px;height:36px}
+}
+@media(prefers-reduced-motion:reduce){
+  .business-rail .business-track {animation:none}
+  .social-proof .business-rail {overflow-x:auto}
+  .business-rail .business-group[aria-hidden] {display:none}
+}
+
 /* PHASE1-010: original shell owns the 15px/500 links, 31px gaps, rollover
    and mobile menu. Reserve the old action group's space on wide screens.
    Only this empty space shrinks when the available width is tight. */
