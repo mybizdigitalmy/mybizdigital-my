@@ -1,0 +1,61 @@
+body{background:white}
+.about-header,.journal{width:min(1200px,90%);margin:auto}
+.journal{font-family:var(--font-global);padding:clamp(36px,5vw,84px) 0 clamp(80px,11vw,160px);color:#111}
+.journal :is(h1,h2,h3,p,figure){margin:0}
+.journal h1{font-size:var(--mbd-type-hero);letter-spacing:-.05em;line-height:1.05;font-weight:700;text-wrap:balance}
+.lead{text-align:center;margin:0 auto clamp(42px,5vw,76px)}
+.lead p{font-size:var(--mbd-type-lead);letter-spacing:-.035em;color:#626262;line-height:1.5;margin-top:16px;text-wrap:balance}
+.kicker,.meta,.by,.journal nav,figcaption{font-size:14px;font-weight:450;letter-spacing:-.02em;color:#636363;line-height:1.5}
+.kicker{margin-bottom:15px;font-weight:600}
+.stories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px 26px}
+.story{display:flex;flex-direction:column;align-items:start}
+.cover,.journal figure img,video{overflow:hidden;border-radius:20px}
+.cover,.journal img,video{display:block;width:100%;height:auto}
+.cover img{aspect-ratio:16/10;object-fit:cover}
+.meta{display:flex;align-items:center;gap:10px;margin:20px 0 10px;font-size:13px;font-weight:550}
+.meta span{font-weight:400}
+.meta span:before{content:"·";margin-right:10px}
+.story h2{font-size:clamp(22px,1.96vw,28px);letter-spacing:-.045em;line-height:1.15;margin-bottom:23px;text-wrap:balance}
+.read{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.read span{font-size:18px}
+.story:hover .read,.journal nav a:hover,.by a:hover{text-decoration:underline;text-underline-offset:4px}
+@media(prefers-reduced-motion:no-preference){.cover img{transition:transform .45s ease}.story:hover img{transform:scale(1.04)}}
+.journal article{max-width:940px;margin:auto}
+.journal nav,.journal article h1,.by{text-align:center}
+.journal nav{margin-bottom:24px;word-spacing:3px}
+.by{margin:20px 0 36px}
+.by a,.journal nav a{color:#161616;font-weight:550}
+figcaption{margin-top:10px;text-align:center;text-wrap:balance}
+.prose{max-width:722px;margin:42px auto 0;font-size:clamp(17px,1.38vw,19px);letter-spacing:-.018em;line-height:1.72;color:#333}
+.prose p,.prose li{margin-bottom:1em}
+.prose :is(ul,ol){padding-left:1.4em}
+.prose a{text-decoration:underline;text-underline-offset:3px;color:#111}
+.prose h2,.more>h2{font-size:var(--mbd-type-section);line-height:1.12;letter-spacing:-.04em;color:#111;margin:1.65em 0 .65em;text-wrap:balance}
+.prose blockquote{border-left:3px solid #171717;padding-left:22px;margin:32px 0;font-size:1.23em;line-height:1.45;font-weight:550;letter-spacing:-.03em}
+.prose figure,.comparison{margin:36px 0}
+.prose table{border-collapse:collapse;font-size:.89em;line-height:1.5;width:100%;table-layout:fixed;overflow-wrap:anywhere}
+.prose :is(th,td){padding:14px;text-align:left;vertical-align:top;border-bottom:1px solid #ddd}
+.prose th{background:#f5f5f5}
+.prose details{border-bottom:1px solid #ddd}
+.prose summary{cursor:pointer;padding:19px 0;font-weight:600;color:#161616;line-height:1.45}
+.prose a[href^="https://wa.me"]{display:inline-block;color:white;background:#111;padding:15px 23px;line-height:1.4;border-radius:32px;font-weight:600;font-size:15px;text-decoration:none;text-align:center}
+.prose aside,.more{border-top:1px solid #ddd;padding-top:30px;margin-top:60px}
+.prose aside{font-size:15px;color:#535353}
+.more{max-width:940px;margin:68px auto 0}
+.more>h2{margin:16px 0 34px}
+.more .stories{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:950px){.stories{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){
+.stories,.more .stories{grid-template-columns:1fr}
+.lead,.journal nav,.journal article h1,.by{text-align:left}
+.journal h1{font-size:clamp(33px,9vw,40px)}
+
+.journal nav{font-size:13px;word-spacing:0}
+.prose :is(th,td){padding:10px 6px;font-size:13px}
+.prose table{table-layout:auto}
+.by{margin:15px 0 25px}
+.prose{margin-top:30px}
+}
+/* Keep the floating shortcut clear of narrow reading columns. Inline article CTAs remain. */
+@media(max-width:1050px){body:has(.journal article) .mbd-phase1-whatsapp-float{display:none}}
+@media(max-width:660px){.prose h2,.more>h2{font-size:29px}}
