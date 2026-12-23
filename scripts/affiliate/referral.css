@@ -1,0 +1,10 @@
+.ref-preview,.ref-draft{font:400 16px/1.5 var(--font-global,system-ui);letter-spacing:-.02em;color:#111}
+.ref-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f5f5f5;padding:14px 20px;margin:0 auto 22px;border-radius:16px;max-width:1120px}
+.ref-preview a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.ref-draft{border:none;border-radius:24px;width:min(480px,92vw);max-height:86vh;padding:26px;margin:auto;overflow:auto}
+.ref-draft::backdrop{background:#0007}
+.ref-draft strong{font-size:21px}
+.ref-draft p{white-space:pre-wrap;overflow-wrap:anywhere;margin:20px 0}
+.ref-draft small{display:block;color:#555}
+.ref-draft button{display:block;background:#111;color:white;border:0;border-radius:99px;padding:14px 24px;margin-top:20px;font:inherit;cursor:pointer}
+body:has(.ref-preview) .mbd-phase1-whatsapp-float{display:none!important}

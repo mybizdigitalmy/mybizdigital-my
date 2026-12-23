@@ -16,18 +16,23 @@ for(const f of files){
  for(const [,url] of html.matchAll(/(?:href|src)="([^"]+)"/g)){
   if(/^(https?:|mailto:|data:|tel:)/.test(url))continue;
   const [file,anchor]=url.split('#');
-  const dest=file?resolve(dirname(path),file):path;
+  const dest=file?resolve(dirname(path),file.split("?")[0]):path;
   assert(existsSync(dest),url);
   if(anchor)assert(read(dest,'utf8').includes('id="'+anchor+'"'),url);
  }
  if(f.endsWith('index.html')){
   assert.equal(html.match(/#stand-/g)?.length,5);
   assert.equal(html.match(/<details>/g)?.length,13);
-  assert(html.includes('RM400.00'));
-  assert.deepEqual([...html.matchAll(/data-price="(\d+)"/g)].map(m=>Number(m[1])),[100,1000]);
+  assert(html.includes('RM360.00'));
+  assert(html.includes('10 stands · RM800') && html.includes('Earn RM80') && html.includes('RM3,600'));
+  assert(html.includes('index.html?ref=MBD-A0001#products'));
+  assert(read(join(root,'index.html'),'utf8').includes('affiliate/shop-preview.js'));
+  assert.deepEqual([...html.matchAll(/data-price="(\d+)"/g)].map(m=>Number(m[1])),[100,800]);
  }
  if(f.endsWith('apply.html')){
-  assert.equal(html.match(/<fieldset disabled>/g)?.length,4);
+  assert.equal(html.match(/<fieldset disabled[^>]*>/g)?.length,6);
+  assert(html.includes('src="application.js"'));
+  assert(html.includes('Check application'));
   assert(!html.match(/<form\b[^>]*action=/));
  }
 }

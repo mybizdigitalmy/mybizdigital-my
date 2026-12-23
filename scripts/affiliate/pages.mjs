@@ -32,11 +32,11 @@ export const landing=`<section class="intro"><div class="eyebrow">Affiliate Prog
 <section id="estimate" aria-labelledby="calc-title"><div class="sheet">
 <h2 id="calc-title">Estimate your earnings</h2>
 <div class="headings"><span>Product</span><span>Quantity</span><span>Commission</span></div>
-${row('stands','Individual NFC stands',100,20)}${row('bundles','Digital Menu bundles',1000,2)}
+${row('stands','Individual NFC stands',100,20)}${row('bundles','Digital Menu bundles',800,2)}
 <div id="calc-error" class="error" role="alert"></div>
 <div class="reset-row"><small>Each bundle includes 10 stands.</small><button type="button" id="reset">Reset</button></div></div>
-<div class="total"><span>Estimated commission</span><output for="stands bundles" aria-live="polite" aria-atomic="true">RM400.00</output>
-<span id="basis">10% of RM4,000 in eligible sales</span>
+<div class="total"><span>Estimated commission</span><output for="stands bundles" aria-live="polite" aria-atomic="true">RM360.00</output>
+<span id="basis">10% of RM3,600 in eligible sales</span>
 <small>Illustration only. Actual earnings depend on eligible completed purchases and are not guaranteed.</small></div></section>
 <noscript>Enable JavaScript to change the sample quantities.</noscript>
 <section><h2>Why join MyBizDigital?</h2>${grid([
@@ -50,21 +50,38 @@ ${row('stands','Individual NFC stands',100,20)}${row('bundles','Digital Menu bun
  ['Share','Use your personal link or code. Ask the customer to include the code in their first WhatsApp enquiry.'],
  ['Earn','We verify the first purchase and delivery, then include approved commissions in the monthly payout cycle.']
 ])}<p class="below">${policy}</p></section>
-<section><h2>Products you can promote</h2><div class="catalog">${products.map(([id,name],i)=>`<a href="../index.html#stand-${id}"><img loading="lazy" width="1586" height="992" src="../assets/${id}-front.webp" alt="${name} NFC Smart Stand"><strong>${name}</strong><small>${i===4?'10 stands · RM1,000':'NFC stand · RM100'}</small><span>Earn RM${i===4?'100':'10'}</span><small>View product ↗</small></a>`).join('')}</div>
+<section><h2>Products you can promote</h2><div class="catalog">${products.map(([id,name],i)=>`<a href="../index.html#stand-${id}"><img loading="lazy" width="1586" height="992" src="../assets/${id}-front.webp" alt="${name} NFC Smart Stand"><strong>${name}</strong><small>${i===4?'10 stands · RM800':'NFC stand · RM100'}</small><span>Earn RM${i===4?'80':'10'}</span><small>View product ↗</small></a>`).join('')}</div>
 <p class="below">Estimates use current promotional prices. Commission is based on the eligible amount paid after discounts, excluding delivery and taxes.</p></section>
 <section class="columns resources"><div><h2>Who can join?</h2><p>Malaysian residents aged 18 and above are welcome, including creators, students, freelancers, business owners and existing customers. No previous affiliate experience is required.</p></div>
 <div><h2>What you’ll receive</h2><p>Approved affiliates receive product photographs, videos, pricing, sample captions and brand guidelines, along with a personal referral link and code.</p></div></section>
+<section class="trial" id="referral"><h2>Try a sample referral</h2>
+<p>Open the shop with sample code <strong>MBD-A0001</strong>. Choose “Enquire on WhatsApp” on a product to see a draft here in your browser. This test does not contact WhatsApp, register a referral or earn commission.</p>
+<a href="../index.html?ref=MBD-A0001#products" class="pill">Preview referral ↗</a></section>
 <section class="questions"><h2>Frequently asked questions</h2>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
 <section class="interest"><h2>Ready to get started?</h2><p>Preview the application before the program opens.</p>${apply}<p>Questions? ${contact}</p></section>`;
-const fields=labels=>labels.map(text=>`<label>${text}<input></label>`).join('');
-const options=items=>items.map(item=>`<label class="check"><input type="checkbox">${item}</label>`).join('');
-export const application=`<section class="application"><div class="eyebrow">Affiliate Program</div><h1>Become a MyBizDigital affiliate</h1><p class="notice"><strong>Application preview.</strong> Registration has not opened. These fields are disabled and no details are collected.</p>
-<fieldset disabled><legend>Personal information</legend><div class="fields">${fields(['Full name','Email address','WhatsApp number','State or Federal Territory','City','Occupation (optional)'])}</div></fieldset>
-<fieldset disabled><legend>Where will you promote?</legend><div class="fields">${options(['TikTok','Instagram','Facebook','YouTube','WhatsApp','Website or blog','Business network','Personal recommendations','Other'])}
-${fields(['Social profile or website (optional)','Audience size (optional)','Previous affiliate experience (optional)'])}</div></fieldset>
-<fieldset disabled><legend>Products of interest</legend><div class="fields">${options(products.map(p=>p[1]))}<label class="wide">How would you introduce our NFC Smart Stands to potential customers?<textarea rows="4"></textarea></label></div></fieldset>
-<fieldset disabled><legend>Declaration</legend><div class="fields">${options(['I am at least 18 and reside in Malaysia.','I agree to the terms and commission policy.','I acknowledge the affiliate privacy notice.','I will promote products honestly and disclose my commission.','My application details are accurate.'])}</div></fieldset>
-<p class="below">${policy} · <a class="ask" href="terms.html#privacy">Affiliate privacy notice</a></p><p class="below">Questions? ${contact}</p></section>`;
+const fields=labels=>labels.map(([label,type='text',optional=false])=>
+ `<label>${label}${optional?' (optional)':''}<input type="${type}" maxlength="250"${optional?'':' required'}></label>`).join('');
+const options=(items,required=false)=>items.map(item=>`<label class="check"><input type="checkbox"${required?' required':''}><span>${item}</span></label>`).join('');
+const states=['Johor','Kedah','Kelantan','Kuala Lumpur','Labuan','Melaka','Negeri Sembilan','Pahang','Penang','Perak','Perlis','Putrajaya','Sabah','Sarawak','Selangor','Terengganu'];
+export const application=`<section class="application"><div class="eyebrow">Affiliate Program</div><h1>Become a MyBizDigital affiliate</h1>
+<p class="notice"><strong>Local preview only.</strong> Use sample information. No application is sent or saved. All fields are required unless marked optional.</p>
+<form id="affiliate-form" autocomplete="off" novalidate>
+<fieldset disabled><legend>Personal information</legend><div class="fields">
+${fields([['Full name'],['Email address','email'],['WhatsApp number','tel']])}
+<label>State or Federal Territory<select required><option value="">Select your location</option>${states.map(s=>'<option>'+s+'</option>').join('')}</select></label>
+${fields([['City'],['Occupation','text',true]])}</div></fieldset>
+<fieldset disabled data-choice><legend>Where will you promote?</legend><p>Select at least one channel.</p>
+<div class="fields">${options(['TikTok','Instagram','Facebook','YouTube','WhatsApp','Website or blog','Business network','Personal recommendations','Other'])}</div></fieldset>
+<fieldset disabled><legend>Your audience</legend><div class="fields">
+${fields([['Social profile or website URL','url',true],['Audience size','number',true],['Previous affiliate experience','text',true]])}</div></fieldset>
+<fieldset disabled data-choice><legend>Products of interest</legend><p>Select at least one product.</p><div class="fields">${options(products.map(p=>p[1]))}</div></fieldset>
+<fieldset disabled><legend>Your approach</legend><label>How would you introduce our NFC Smart Stands to potential customers?<textarea rows="4" maxlength="1500" required></textarea></label></fieldset>
+<fieldset disabled><legend>Declaration</legend><p>${policy} · <a class="ask" href="terms.html#privacy">Affiliate privacy notice</a></p>
+<div class="fields">${options(['I am at least 18 and reside in Malaysia.','I agree to the terms and commission policy.','I acknowledge the affiliate privacy notice.','I will promote products honestly and disclose my commission.','My application details are accurate.'],true)}</div></fieldset>
+<div class="hero-actions"><button type="submit" class="pill" disabled>Check application →</button><button type="reset" class="ask" disabled>Clear form</button></div>
+<p role="status" tabindex="-1"></p></form>
+<noscript>Enable JavaScript to check the form locally.</noscript>
+<p class="below">Questions? ${contact}</p></section>`;
 const rules=[
  ['Operator and eligibility','MYBIZ DIGITAL SOLUTIONS operates MyBizDigital.my. Malaysian residents aged 18 or older may apply. Participation requires our approval and accurate information. One account per person unless agreed in writing.'],
  ['Independent participation','Joining is free. No purchase or recruitment is required. Affiliates cover their own promotional expenses and cannot enter contracts, take payments, offer warranties or make commitments for MyBizDigital.'],

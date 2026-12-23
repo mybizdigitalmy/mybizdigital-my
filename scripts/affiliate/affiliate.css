@@ -51,3 +51,11 @@
  .partner .catalog a{padding:6px 6px 15px}
  .partner .total small{margin-top:22px}
 }
+.partner .trial{padding:clamp(24px,4vw,50px);background:#f6f6f6;border-radius:24px}
+.partner .trial h2{margin-bottom:15px}
+.partner .trial p{max-width:700px}
+.partner #affiliate-form .hero-actions{justify-content:start;margin-top:32px}
+.partner #affiliate-form .pill{background:#111;color:white}
+.partner #affiliate-form .error:not([hidden]){display:block;margin-top:5px}
+.partner #affiliate-form [role=status]{color:#252525}
+.partner #affiliate-form :is(input,select,textarea){scroll-margin:100px}
