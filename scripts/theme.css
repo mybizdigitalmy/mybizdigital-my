@@ -1,5 +1,5 @@
 /* Shared staging theme. Keep product photography and embedded phone screens in their authored colours. */
-:root {color-scheme:light dark}
+:root {color-scheme:only light}
 #products .product-card .mbd-card-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 #products .mbd-card-actions .mbd-card-cta,.mbd-phase1-product-root .mbd-config-actions .mbd-cta{
  display:inline-flex!important;align-items:center;justify-content:center;border-radius:999px!important;
@@ -9,74 +9,18 @@
 .mbd-phase1-price-pair,.mbd-price-row{flex-wrap:wrap!important;gap:8px}
 .mbd-off{display:inline-block;padding:4px 8px;border-radius:99px;font:700 11px/1.2 var(--font-global,system-ui);letter-spacing:0;white-space:nowrap;background:#e1f6eb;color:#12613d}
 .products-section .mbd-phase1-regular-price,.mbd-price-row .mbd-phase1-regular-price{color:#65676a}
-@media(prefers-color-scheme:dark){
- :root{--night:#101113;--panel:#1c1e21;--line:#55595f;--bright:#fafafa;--soft:#c5c7cc;background:var(--night);color:var(--bright)}
- html[data-mbd-page] body{background:var(--night)!important;color:var(--bright)!important}
- :root[data-mbd-page=site] {
-  --ink:var(--bright);--muted:var(--soft);--paper:var(--night)
- }
- html body :is(.hero-section,.products-section,.social-proof,.hiw,.mbd-faq-section,.mbd-marquee-section,.about-main,.about-hero,.library-hero,.library-main,.library-browser,.library-support,.process,.mbd-legal-main,.mbd-contact-main,.journal,.jobs,.business-rail){
-  background:var(--night)!important;color:var(--bright)!important;border-color:var(--line)!important
- }
- html body :is(.site-header .nav-inner,.services-dropdown,.mobile-drawer,.product-card,.mbd-commerce-dialog,.mbd-product-config,.mbd-config-box,.mbd-qty-control,.mbd-icon-button,.hiw-tablist,.hiw-tab,.hiw-step,.hiw-nfc-explainer,.mbd-marquee-card,.mbd-faq-item,.mbd-faq-answer,.about-card,.about-principle,.mbd-legal-sheet,.mbd-legal-alt,.mbd-contact-panel,.mbd-launch-enquiry,.concept-card,.detail-panel,.detail-close,.filters,.sector-filter,.industry-filter,.ref-preview,.ref-draft,.jobs .notice,.jobs .drop,.partner .sheet,.partner .counter,.partner .trial,.prose th,.mbd-phase1-transfer-status){
-  background:var(--panel)!important;color:var(--bright)!important;border-color:var(--line)!important
- }
- html body .site-header{background:transparent!important}
- html body :is(.site-header,.mobile-drawer,.hero-header,.hero-cta,.trust-benefits,.social-proof,.products-section,.mbd-product-config,.mbd-faq-section,.mbd-marquee-section,.hiw-heading,.hiw-step-list,.about-header,.about-main,.library-main,.mbd-legal-main,.mbd-contact-main,.journal,.jobs,.ref-draft) :is(h1,h2,h3,h4,summary,legend,strong,a,button,label,th,td,li,output){
-  color:var(--bright)!important
- }
- html body :is(.hero-title,.active-product,.nav-brand-text,.nav-action,.mobile-toggle,.products-title,.product-name,.product-price,.section-title,.mbd-config-title,.hiw-title,.hiw-tab,.hiw-step-title,.mbd-marquee-quote,.business-name,.card-name,.about-home,.mbd-legal-language,.mbd-faq-question,.dropdown-link,.mobile-nav-link,.ref-preview a,.jobs .catalog a,.journal a){color:var(--bright)!important}
- html body :is(.hero-subtitle,.hero-support,.trust-benefit,.products-subtitle,.product-benefit,.product-meta,.mbd-phase1-regular-price,.mbd-phase1-bundle-note,.mbd-config-description,.mbd-phase1-disclaimer,.business-mark,.business-type,.hiw-tagline,.hiw-step-copy,.hiw-step-detail,.hiw-usecase-note,.hiw-intro,.hiw-benefit,.mbd-faq-answer,.hero-desc,.about-eyebrow,.about-hero-copy,.mbd-contact-lead,.mbd-legal-meta,.mbd-legal-lead,.jobs small,.ref-draft small,.kicker,.meta,.by,figcaption),
- html body :is(.jobs,.journal,.mbd-legal-main,.mbd-contact-main,.about-main,.library-main,.mbd-marquee-section,.mbd-faq-section,.mbd-product-config,.ref-draft) :is(p,small,dt,dd,blockquote){color:var(--soft)!important}
- .business-mark .cut{fill:var(--night)!important}
- html body :is(.business-rail,.mbd-marquee-window)::before,html body :is(.business-rail,.mbd-marquee-window)::after{background:none!important}
- html body :is(.nav-brand,.about-brand,.about-home) img{filter:invert(1)}
- html body :is(input:not([type=checkbox],[type=radio]),select,textarea,.library-search){background:var(--night)!important;color:var(--bright)!important;border-color:#82868a!important}
- html body ::placeholder{color:#aeb3ba!important}
- html body :is(.jobs,.journal,.partner,.mbd-product-config,.mbd-legal-main) :is(fieldset,table,tr,td,th,details,hr,.line){border-color:var(--line)!important}
- html body .jobs .error{color:#ffabab!important}
- html body .mbd-off{color:#a0f3c6;background:#163f32}
- html body :is(#shop,.hero-cta .btn-primary,#products .mbd-card-cta,.mbd-phase1-product-root .mbd-cta,.mbd-phase1-whatsapp-float,.about-cta-primary,.solid-button,.white-button,.mbd-contact-submit,.mbd-launch-mailto,.jobs .pill,.prose a[href^="https://wa.me"],.ref-draft button,.hiw-tab[aria-selected=true],.sector-filter.active,.industry-filter.active,.mbd-legal-language .active){
-  background:var(--bright)!important;color:#111!important;border-color:var(--bright)!important
- }
- html body :is(#products .mbd-card-cta--outline,.hero-cta .btn-secondary,.mbd-phase1-product-root .mbd-cta--secondary,.outline-button,.quiet-button,.about-cta-secondary){
-  background:var(--night)!important;color:var(--bright)!important;border-color:#aeb3ba!important
- }
- html body :focus-visible{outline:3px solid #61bcff!important;outline-offset:3px}
- /* Application demos */
- html body :is(.app-main,.app-shell,.app-top,.app-kpi,.app-surface,.app-modal,.app-table th,.app-table tr,.app-btn-light,.app-icon-btn,.app-demo-alert,.app-guidance,.app-pill,.app-form-tip,.app-row-select,.app-track){
-  background:var(--panel)!important;color:var(--bright)!important;border-color:var(--line)!important
- }
- html body :is(.app-main,.app-modal,.app-top) :is(h1,h2,h3,td,th,p,strong,small,span,label,.app-text-button,.app-overline,.app-subhead,.app-bottom-note){color:var(--bright)!important;border-color:var(--line)!important}
- html body .app-btn-dark{background:var(--bright)!important;color:var(--night)!important}
- /* Website demo artwork keeps its original accents. */
- html[data-mbd-page=demo] body{--paper:var(--night);--ink:var(--bright);--muted:var(--soft)}
- html[data-mbd-page=demo] :is(.demo-head,.mobile-menu,.demo-modal,.detail-box,.story-content,.service,.special-content,.feature-note,.demo-note,.foot,.sample-banner,.closing,.section,.special-row,.industry-special){
-  background-color:var(--panel)!important;color:var(--bright)!important;border-color:var(--line)!important
- }
- html[data-mbd-page=demo] :is(.demo-head,.story-content,.service,.special-content,.closing,.section,.demo-modal,.foot,.detail-box,.industry-special) :is(p,h1,h2,h3,small,.brand,.nav-links a,.index,.label-chip){color:var(--bright)!important}
- html[data-mbd-page=demo] :is(.btn,.head-action,.round,.close){background:var(--bright)!important;color:var(--night)!important;border-color:var(--bright)!important}
- html[data-mbd-page=demo] .btn.secondary{background:var(--night)!important;color:var(--bright)!important}
-}
 .mbd-price-row .mbd-off{color:#12613d}
-@media(prefers-color-scheme:dark){
- html body .site-header .nav-inner{border-radius:99px}
- html body :is(.product-info,.hiw-benefit,.about-mission,.mbd-support-primary,.mbd-support-card,.mbd-legal-language a,.mbd-qty-control button,.mbd-bundle-lock,.steps article,.mobile-filter-row button,.empty-result,.detail-notice,.mbd-mode-choice,.mbd-product-art,.mbd-step-symbol),
- html body #mobile-filter-panel{background:var(--panel)!important;color:var(--bright)!important;border-color:var(--line)!important}
- html body :is(.product-buy-row,.product-meta,.mbd-qty-control,.product-info,.mbd-marquee-card-bottom){border-color:var(--line)!important}
- html body :is(.mbd-example-label,.mbd-price-row span:not(.mbd-off),.mbd-config-box div,.mbd-support-no,.hiw-nfc-explainer p,.jobs .eyebrow,.jobs .number,.journal nav,.card-badge,.app-demo-alert a,.hiw-preview-caption,.mbd-legal-language span){color:var(--soft)!important}
- html body .mbd-price-row .mbd-off{color:#a0f3c6}
- html body .business-mark{--mark-cut:var(--night)}
- html[data-mbd-page=demo] :is(.t-clinical .hero,.t-hotel .hero-copy,.barber-team article,.gallery-section,.story-grid){background-color:var(--panel)!important;color:var(--bright)!important}
- html[data-mbd-page=demo] :is(.hero-copy,.gallery-section,.barber-team,.story-grid) :is(h1,h2,h3,em,p,.eyebrow,.intro,span){color:var(--bright)!important}
- html[data-mbd-page=demo] .button-gold,html[data-mbd-page=demo] .button-gold span{color:#111!important}
-}
 .mbd-unit-note{font-size:11px;color:#62646b;margin-top:4px}
-@media(prefers-color-scheme:dark){
- html body .mbd-unit-note,html body .steps article>span{color:var(--soft)!important}
- html body :is(.trust-check,.hiw-benefit-check){background:#087953!important}
- html body .mbd-marquee-section .mbd-category-google{background:#215dbb}
- html[data-mbd-page=demo] .d1-barber-card{background:var(--panel)!important}
- html[data-mbd-page=demo] :is(.craft-grid p,.section-intro em,.craft-strip .strip-dot,.section-heading em){color:var(--soft)!important}
- html[data-mbd-page=demo] .hero-copy .button-gold span{color:#111!important}
+
+/* Let the description absorb spare row height. Keep the lower card rhythm fixed. */
+#products .product-card .product-info {padding:16px}
+#products .product-benefit {margin:8px 0 16px;line-height:1.5}
+#products .product-card .product-meta {margin-top:auto;line-height:16px}
+#products .product-card .product-buy-row {margin-top:12px;padding-top:12px;gap:12px}
+#products .mbd-phase1-price-pair {align-items:center;min-height:22px;gap:8px}
+#products .mbd-phase1-bundle-note {margin-top:-6px;line-height:14px}
+#products .product-card .product-buy-row .mbd-card-actions {gap:10px}
+/* Only the three-column layout puts a single stand beside the bundle. */
+@media(min-width:900px) and (max-width:1199px){
+ #products .product-card:nth-child(4):has(+ .food-menu-fit) .mbd-phase1-price-pair {margin-bottom:20px}
 }

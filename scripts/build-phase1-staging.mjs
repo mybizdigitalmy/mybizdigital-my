@@ -70,7 +70,7 @@ for (const rel of routes) {
   const css=path.posix.relative(path.posix.dirname(rel),'assets/theme.css');
   const html=(await readFile(file,'utf8'))
     .replace(/<html\b/i,`<html data-mbd-page="${kind}"`)
-    .replace(/<\/head>/i,`<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="${css}"></head>`);
+    .replace(/<\/head>/i,`<meta name="color-scheme" content="only light"><link rel="stylesheet" href="${css}"></head>`);
   check(html.includes(noindex) && html.includes('data-mbd-page=') && html.includes(css) && !html.includes('local-check.js'),rel+' missing staging safeguards');
   if(rel==='index.html'){
     check(!html.includes('Trusted by Malaysian') && new Set([...html.matchAll(/data-mark="([^"]+)"/g)].map(m=>m[1])).size===12,'slider mismatch');
