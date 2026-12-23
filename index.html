@@ -379,7 +379,7 @@ img { max-width: 100%; }
   border:0; background:transparent; padding:0; cursor:pointer; z-index:1;
 }
 .carousel-card::before,
-.carousel-card::after { content:""; position:absolute; left:50%; pointer-events:none; border-radius:50%; transform:translateX(-50%); z-index:-1; transition: opacity .28s var(--ease-premium), transform .28s var(--ease-premium); }
+.carousel-card::after { content:""; position:absolute; left:50%; pointer-events:none; border-radius:50%; transform:translateX(-50%); z-index:-1; }
 
 /* Low, wide horizontal contact shadow — deeper, thicker and softer. */
 .carousel-card::before {
@@ -2476,18 +2476,20 @@ body.mbd-commerce-locked{overflow:hidden!important}
     }
     shadowLayer.style.display = '';
 
-    const shellRect = shell.getBoundingClientRect();
+    // Use layer percentages so the shared opening scale is applied only once.
+    const bounds = shadowLayer.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     const viewportRect = viewport.getBoundingClientRect();
 
     cards.forEach((card, index) => {
       const shadow = shadows[index];
       const rect = card.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2 - shellRect.left;
+      const centerX = (rect.left + rect.width / 2 - bounds.left) / bounds.width * 100;
 
       // Follow the ACTUAL transformed bottom edge of each card.
       // This makes the shadow move down/up with the 1.10 zoom instead of
       // remaining fixed behind the carousel.
-      const shadowTop = rect.bottom - shellRect.top - 8;
+      const shadowTop = (rect.bottom - bounds.top) / bounds.height * 100;
 
       // Only render cards that intersect the visible carousel viewport.
       // This prevents duplicate-loop cards from producing stray shadows
@@ -2498,8 +2500,8 @@ body.mbd-commerce-locked{overflow:hidden!important}
       shadow.style.display = visible ? '' : 'none';
       if (!visible) return;
 
-      shadow.style.left = `${centerX}px`;
-      shadow.style.top = `${shadowTop}px`;
+      shadow.style.left = `${centerX}%`;
+      shadow.style.top = `calc(${shadowTop}% - 8px)`;
       shadow.classList.toggle('is-active', card.classList.contains('is-active'));
     });
   };
@@ -2818,11 +2820,6 @@ body.mbd-commerce-locked{overflow:hidden!important}
     viewport.scrollLeft = centerScrollLeft(START_INDEX);
     setActive(START_INDEX);
     syncShadows();
-
-    // The hero deck enters with a delayed scale animation (.72s delay + .95s duration).
-    // Keep the approved shadows attached to the real card bottoms for that entire
-    // first-load animation instead of stopping after the normal 420ms transition.
-    followShadowsThroughTransition(1800);
 
     requestAnimationFrame(() => {
       syncShadows();
