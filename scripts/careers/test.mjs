@@ -22,6 +22,10 @@ for(const file of pages){
    assert.deepEqual([...page.matchAll(/<details id="(.*?)">/g)].map(m=>m[1]),['field-sales','web-developer','saas-developer']);
  }else{
    assert(page.includes('Local preview only.'));
+   assert.equal(page.match(/type="file"/g)?.length,1);
+   assert(page.includes('id="cv" accept=".pdf,application/pdf" required'));
+   assert(!page.includes('CV link'));
+   assert.equal(page.includes('Portfolio or project link<input type="url"'),file.includes('developer'));
    assert(page.includes('<fieldset disabled>'));
    assert(!page.match(/<form[^>]+action=/));
  }

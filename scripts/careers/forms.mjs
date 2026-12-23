@@ -24,10 +24,22 @@ export function form(r,whatsapp){
  (r.slug==='field-sales'?sales:developer(r.slug==='saas-developer'))+field(r.question,'long');
  // Unnamed controls, disabled until the preview handler is installed. Never serialize applicant data.
  return `<section class="application"><div class="eyebrow">${general?'Future opportunities':'Application · '+r.meta}</div>
- <h1>${r.title}</h1><p class="notice"><strong>Local preview only.</strong> Use sample details. Checking this form won’t send or save an application.</p>
+ <h1>${r.title}</h1><p class="notice"><strong>Local preview only.</strong> Use sample details and a sample PDF. Checking this form won’t send or save an application.</p>
  <form autocomplete="off"><fieldset disabled><legend>Your details</legend>
  <p>All fields are required unless marked optional.</p><div class="fields">
- ${field('Full name')}${field('Email address','email')}${field('WhatsApp number with country code','tel',false,'placeholder="+60 12 345 6789" pattern="[+]?[0-9 ]{7,22}"')}${field('City and state')}${field('Country')}${field('CV link','url',true)}
+ ${field('Full name')}${field('Email address','email')}${field('WhatsApp number with country code','tel',false,'placeholder="+60 12 345 6789" pattern="[+]?[0-9 ]{7,22}"')}${field('City and state')}${field('Country')}
+<div class="resume wide">
+ <label for="cv">Upload your resume (CV)</label>
+ <div class="drop">
+  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+  <span><strong id="cv-action">Choose PDF</strong> or drag and drop</span>
+  <small id="cv-limit">One PDF · Maximum 5 MB · Stays on this device</small>
+  <input type="file" id="cv" accept=".pdf,application/pdf" required aria-describedby="cv-limit cv-info cv-error">
+ </div>
+ <div class="selection"><span id="cv-info" aria-live="polite"></span><button type="button" hidden>Remove</button></div>
+ <div id="cv-error" class="error" role="alert"></div>
+</div>
+
  </div></fieldset><fieldset disabled><legend>${general?'Your interests':'About your experience'}</legend>
  <div class="fields">${specific}</div></fieldset>
  <fieldset disabled><legend>Recruitment privacy</legend>

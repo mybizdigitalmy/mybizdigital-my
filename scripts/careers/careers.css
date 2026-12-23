@@ -66,3 +66,14 @@ body{background:white}
 .jobs [aria-invalid=true]{outline:2px solid #aa2431;outline-offset:1px}
 .jobs .error{color:#96212c;font-size:14px;font-weight:500}
 .jobs .eyebrow{text-wrap:balance}
+.jobs .resume{min-width:0}
+.jobs .drop{position:relative;display:grid;justify-items:center;gap:6px;padding:24px 14px;border:1px dashed #999;border-radius:16px;margin-top:8px;text-align:center;font-size:15px;transition:background .18s,border-color .18s}
+.jobs .drop:hover,.jobs .drop.dragging,.jobs .drop:focus-within{background:#f6f6f6;border-color:#111}
+.jobs .drop:focus-within{outline:2px solid #111;outline-offset:3px}
+.jobs .drop svg{color:#666;margin-bottom:4px}
+.jobs .drop small{margin:0;text-wrap:balance}
+.jobs #cv{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer;margin:0}
+.jobs .selection{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.jobs .selection button{background:none;border:none;text-decoration:underline;text-underline-offset:3px;padding:12px 0 12px 14px;font:inherit;color:inherit;cursor:pointer}
+.jobs #cv-error:not(:empty){margin-top:10px}
+@media(prefers-reduced-motion:reduce){.jobs .drop{transition:none}}
