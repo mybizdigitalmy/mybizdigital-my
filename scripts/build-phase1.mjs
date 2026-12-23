@@ -1,3 +1,4 @@
+import {markSvg} from './brand-marks.mjs';
 /**
  * PHASE1-001: strictly local, static, enquiry-only release builder.
  * Runs the existing LAUNCH-01 builder first; never edits source HTML/assets or deploys.
@@ -65,6 +66,7 @@ function fixProductSchema(html) {
   });
 }
 function phase1013Home(html) {
+  html = html.replace('aria-labelledby="trusted-title"', 'aria-label="Business categories"').replace('<h2 class="section-title trusted-title" id="trusted-title">Trusted by Malaysian Businesses &amp; SMEs</h2>', '');
   const marks = new Map([
     ['Klinik Harmoni','KH'], ['Urban Cut Barbershop','UC'], ['Kak Ina Tomyam','KI'],
     ['Artisan Roast','AR'], ['Klinik Pergigian Senyum','KS'], ['Bloom &amp; Bean Café','BB'],
@@ -76,7 +78,7 @@ function phase1013Home(html) {
     const mark = marks.get(name);
     assert(mark, 'Missing business mark for ' + name);
     count++;
-    return `<span class="business-mark" data-mark="${mark}" aria-hidden="true">${mark}</span>` + label;
+    return `<span class="business-mark" data-mark="${mark}" aria-hidden="true">${markSvg(mark)}</span>` + label;
   });
   assert(count === 4 * marks.size, 'Unexpected slider length');
   html = replaceOnce(html, '    let touchStartX = null;', '', 'legacy gallery state');
@@ -103,7 +105,10 @@ function phase1005Home(html) {
   let i = 0;
   html = html.replace(/<span class="product-price">([^<]+)<\/span>/g, (_, current) => {
     assert(i < 5 && current === before[i], `unexpected NFC card price at ${i + 1}: ${current}`);
-    const pair = `<span class="mbd-phase1-price-pair"><span class="product-price">${promo[i]}</span><del class="mbd-phase1-regular-price">${regular[i]}</del></span>`;
+    const amount = value => Number(value.replace(/[^0-9]/g,''));
+    const savings = amount(regular[i])-amount(promo[i]);
+    const percent = Number((100*savings/amount(regular[i])).toFixed(1));
+    const pair = `<span class="mbd-phase1-price-pair"><span class="product-price">${promo[i]}</span><del class="mbd-phase1-regular-price">${regular[i]}</del><span class="mbd-off" title="Save RM${savings}">${percent}% OFF</span></span>`;
     return pair + (i++ === 4 ? '<span class="mbd-phase1-bundle-note">10 NFC stands per bundle</span>' : '');
   });
   assert(i === 5, `expected 5 NFC price presentations, found ${i}`);

@@ -12,7 +12,7 @@
     // No background submission and no fallback that silently navigates away.
     return opened;
   };
-  const standardEnquiry = product => `Hello MyBizDigital, I'm interested in your ${product}. Please share more information and ordering details.`;
+  const purchaseDraft = product => `Hello MyBizDigital, I would like to purchase the ${product.name}.\nProduct price: ${product.price}${product.id==='food'?' per 10-stand bundle':' per stand'}.\nPlease confirm availability, delivery charges and payment details.`;
 
   // Direct legacy commerce/account hash paths must never recreate the old workflow.
   if (/^#(?:cart|checkout|login|signup)$/i.test(location.hash)) {
@@ -31,13 +31,15 @@
   const footer = document.getElementById('mbd-site-footer');
   let footerVisible = false;
   const productSection = document.getElementById('products');
-  const productInView = () => {
-    if (!productSection) return false;
-    const rect = productSection.getBoundingClientRect();
+  const heroActions = document.querySelector('.hero-cta');
+  const inView = element => {
+    if (!element) return false;
+    const rect = element.getBoundingClientRect();
     return rect.top < window.innerHeight && rect.bottom > 0;
   };
   const syncFloat = () => {
-    float.hidden = footerVisible || productInView() ||
+    float.hidden = footerVisible || inView(productSection) ||
+      (window.innerWidth <= 767 && inView(heroActions)) ||
       !!document.querySelector('.site-header.menu-open') ||
       !!document.querySelector('.mbd-phase1-product-root:not([hidden])');
   };
@@ -132,7 +134,9 @@
       return {view:node.dataset.view,src:img?.getAttribute('src'),alt:img?.alt};
     }).filter(x => x.src);
     if (!name || !price || !images.length) throw Error('PHASE1-001: incomplete product data: ' + ids[i]);
-    return {id:ids[i],name,price,description,images};
+    const regular = card.querySelector('.mbd-phase1-regular-price').textContent;
+    const badge = card.querySelector('.mbd-off').outerHTML;
+    return {id:ids[i],name,price,description,images,regular,badge};
   });
   const byId = Object.fromEntries(products.map(product => [product.id, product]));
 
@@ -145,7 +149,7 @@
     oldView.remove();
     const controls = document.createElement('div');
     controls.className = 'mbd-card-actions';
-    controls.innerHTML = `<button type="button" class="mbd-card-cta mbd-card-cta--outline" data-mbd-phase1-details="${p.id}" aria-label="View ${escapeText(p.name)} details">View Details</button><button type="button" class="mbd-card-cta" data-mbd-phase1-enquire="${p.id}" aria-label="Enquire about ${escapeText(p.name)} on WhatsApp">Enquire on WhatsApp</button>`;
+    controls.innerHTML = `<button type="button" class="mbd-card-cta mbd-card-cta--outline" data-mbd-phase1-details="${p.id}" aria-label="View ${escapeText(p.name)} details">View Details</button><button type="button" class="mbd-card-cta" data-mbd-phase1-enquire="${p.id}" aria-label="Buy ${escapeText(p.name)} on WhatsApp">${icon}Buy</button>`;
     row.append(controls);
   });
 
@@ -191,7 +195,7 @@
     const productArt = `<div class="mbd-product-art"><div class="mbd-product-image"><img id="mbd-detail-image" src="${escapeText(gallery[0].src)}" alt="${escapeText(gallery[0].alt || product.name)}"></div><div class="mbd-gallery-tabs" aria-label="Product image views">${gallery.map((img,i) => `<button type="button" data-phase1-image="${i}" aria-pressed="${i===0}">${escapeText(img.view)}</button>`).join('')}</div></div>`;
     const foodMode = '<div class="mbd-phase1-food-modes" role="group" aria-label="Food Menu setup option"><label><input type="radio" name="mbd-food-mode" value="view" checked> Option A — View Menu Only</label><label><input type="radio" name="mbd-food-mode" value="order"> Option B — Tap to Order by Table</label></div><div id="mbd-food-fields"></div>';
     const controls = food ? '<span class="mbd-bundle-lock">1 bundle · 10 stands</span>' : '<div class="mbd-qty-control"><button type="button" data-phase1-qty="minus" aria-label="Decrease quantity">−</button><output id="mbd-quantity">1</output><button type="button" data-phase1-qty="plus" aria-label="Increase quantity">+</button></div>';
-    content.innerHTML = `<div class="mbd-product-layout">${productArt}<div class="mbd-product-config"><h2 class="mbd-config-title">${escapeText(product.name)}</h2><p class="mbd-config-description">${escapeText(product.description)}</p><div class="mbd-price-row"><strong>${escapeText(product.price)}</strong><del class="mbd-phase1-regular-price">${food?'RM1,111':'RM111'}</del><span>${food?'per 10-stand bundle':'per NFC stand'}</span></div><div class="mbd-config-box"><h3>Enquire about this NFC stand</h3><p class="mbd-help-copy">Explore the options below. No order, checkout or payment is submitted by this website.</p><label class="mbd-phase1-field">Business / profile name (optional) <input id="mbd-business" type="text" maxlength="100" autocomplete="off" placeholder="Your business name"></label>${food?foodMode:'<label class="mbd-phase1-field">Profile / destination link (optional) <input id="mbd-url" type="url" maxlength="500" placeholder="https://example.com"></label>'}</div><div class="mbd-config-quantity"><div><strong style="font-size:13px">${food?'Bundle quantity':'Quantity'}</strong><div style="font-size:11px;color:#797b82;margin-top:4px">${food?'One bundle = 10 NFC stands':'Per NFC stand'}</div></div>${controls}</div><div class="mbd-config-actions"><button type="button" class="mbd-cta mbd-cta--secondary" data-phase1-close="true">Back</button><button type="button" class="mbd-cta" data-phase1-whatsapp="true">Enquire on WhatsApp</button></div><div id="mbd-phase1-transfer-status" class="mbd-phase1-transfer-status" role="status" aria-live="polite" hidden></div><p class="mbd-phase1-disclaimer">WhatsApp opens a draft message. You choose whether to send it; this website does not collect your details.</p></div></div>`;
+    content.innerHTML = `<div class="mbd-product-layout">${productArt}<div class="mbd-product-config"><h2 class="mbd-config-title">${escapeText(product.name)}</h2><p class="mbd-config-description">${escapeText(product.description)}</p><div class="mbd-price-row"><strong>${escapeText(product.price)}</strong><del class="mbd-phase1-regular-price">${product.regular}</del>${product.badge}<span>${food?'per 10-stand bundle':'per NFC stand'}</span></div><div class="mbd-config-box"><h3>Purchase details</h3><p class="mbd-help-copy">Buy opens a WhatsApp draft. Confirm your order and payment with our team.</p><label class="mbd-phase1-field">Business / profile name (optional) <input id="mbd-business" type="text" maxlength="100" autocomplete="off" placeholder="Your business name"></label>${food?foodMode:'<label class="mbd-phase1-field">Profile / destination link (optional) <input id="mbd-url" type="url" maxlength="500" placeholder="https://example.com"></label>'}</div><div class="mbd-config-quantity"><div><strong style="font-size:13px">${food?'Bundle quantity':'Quantity'}</strong><div class="mbd-unit-note">${food?'One bundle = 10 NFC stands':'Per NFC stand'}</div></div>${controls}</div><div class="mbd-config-actions"><button type="button" class="mbd-cta mbd-cta--secondary" data-phase1-close="true">Back</button><button type="button" class="mbd-cta" data-phase1-whatsapp="true" aria-label="Buy on WhatsApp">${icon}Buy</button></div><div id="mbd-phase1-transfer-status" class="mbd-phase1-transfer-status" role="status" aria-live="polite" hidden></div><p class="mbd-phase1-disclaimer">WhatsApp opens a draft message. You choose whether to send it; this website does not collect your details.</p></div></div>`;
     if (food) renderFoodFields();
     overlay.hidden = false;
     syncFloat();
@@ -259,9 +263,8 @@
   }
   function optionBMessage(product) {
     const lines = [
-      `Hello MyBizDigital, I'm interested in your ${product.name}. Please share more information and ordering details.`,
+      purchaseDraft(product),
       `${product.name} — Option B — Tap to Order by Table`,
-      'Price: RM800 per 10-stand bundle.',
       'Package: 1 bundle of 10 NFC stands.'
     ];
     const business = content.querySelector('#mbd-business')?.value.trim();
@@ -279,10 +282,11 @@
   }
   function messageFor(product, includeConfig=false) {
     const food = product.id === 'food';
-    let message = standardEnquiry(food ? `${product.name} (RM800 per 10-stand bundle)` : product.name);
+    let message = purchaseDraft(product);
     if (food) message += '\nPackage: 1 bundle of 10 NFC stands.';
+    else message += `\nQuantity of NFC stands: ${includeConfig ? quantity : 1}.`;
     if (includeConfig) {
-      if (!food && quantity > 1) message += `\nQuantity of NFC stands: ${quantity}.`;
+
       if (food) {
         const type = content.querySelector('input[name="mbd-food-mode"]:checked')?.value;
         if (type === 'order') return optionBMessage(product);

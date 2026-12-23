@@ -55,7 +55,7 @@ ${row('stands','Individual NFC stands',100,20)}${row('bundles','Digital Menu bun
 <section class="columns resources"><div><h2>Who can join?</h2><p>Malaysian residents aged 18 and above are welcome, including creators, students, freelancers, business owners and existing customers. No previous affiliate experience is required.</p></div>
 <div><h2>What you’ll receive</h2><p>Approved affiliates receive product photographs, videos, pricing, sample captions and brand guidelines, along with a personal referral link and code.</p></div></section>
 <section class="trial" id="referral"><h2>Try a sample referral</h2>
-<p>Open the shop with sample code <strong>MBD-A0001</strong>. Choose “Enquire on WhatsApp” on a product to see a draft here in your browser. This test does not contact WhatsApp, register a referral or earn commission.</p>
+<p>Open the shop with sample code <strong>MBD-A0001</strong>. Choose “Buy” on a product to see a draft here in your browser. This test does not contact WhatsApp, register a referral or earn commission.</p>
 <a href="../index.html?ref=MBD-A0001#products" class="pill">Preview referral ↗</a></section>
 <section class="questions"><h2>Frequently asked questions</h2>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
 <section class="interest"><h2>Ready to get started?</h2><p>Preview the application before the program opens.</p>${apply}<p>Questions? ${contact}</p></section>`;

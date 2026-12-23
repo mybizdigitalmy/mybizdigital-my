@@ -53,3 +53,29 @@ await writeFile(path.join(dist,'robots.txt'), 'User-agent: *\nDisallow: /\n', 'u
 await rm(path.join(dist,'sitemap.xml'), {force:true});
 check((await readFile(path.join(dist,'robots.txt'),'utf8')).includes('Disallow: /'), 'robots guard missing');
 console.log(`PHASE1-002B: staging-only noindex prepared for ${pages.length} HTML files; no deployment.`);
+
+// Build every public preview route in dependency order under the noindex guard.
+for (const section of ['blog','careers','affiliate']) {
+  execFileSync(process.execPath, [`scripts/${section}/build.mjs`], {cwd:root, stdio:'inherit'});
+}
+const routes=await htmlFiles(dist);
+check(routes.length===52 && pages.every(p=>routes.includes(p)), 'expected all 52 preview pages');
+for (const [folder,count] of Object.entries({blog:4,careers:5,affiliate:3,apps:16,demos:15})) {
+  check(routes.filter(p=>p.startsWith(folder+'/')).length===count,folder+' route count mismatch');
+}
+await writeFile(path.join(dist,'assets/theme.css'),await readFile(path.join(root,'scripts/theme.css')));
+for (const rel of routes) {
+  const file=path.join(dist,rel);
+  const kind=rel.startsWith('apps/')?'app':rel.startsWith('demos/')?'demo':'site';
+  const css=path.posix.relative(path.posix.dirname(rel),'assets/theme.css');
+  const html=(await readFile(file,'utf8'))
+    .replace(/<html\b/i,`<html data-mbd-page="${kind}"`)
+    .replace(/<\/head>/i,`<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="${css}"></head>`);
+  check(html.includes(noindex) && html.includes('data-mbd-page=') && html.includes(css) && !html.includes('local-check.js'),rel+' missing staging safeguards');
+  if(rel==='index.html'){
+    check(!html.includes('Trusted by Malaysian') && new Set([...html.matchAll(/data-mark="([^"]+)"/g)].map(m=>m[1])).size===12,'slider mismatch');
+    check((html.match(/9\.9% OFF/g)||[]).length===4 && html.includes('28% OFF'),'incorrect discounts');
+  }
+  await writeFile(file,html);
+}
+console.log('Verified all 52 themed staging pages. No deployment.');
