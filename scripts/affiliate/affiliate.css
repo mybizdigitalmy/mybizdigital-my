@@ -1,0 +1,53 @@
+.partner .intro small{margin-top:12px}
+.partner .hero-actions{display:flex;flex-wrap:wrap;gap:18px 26px;align-items:center;justify-content:center;margin-top:28px}
+.partner .hero-actions .pill{margin:0}
+.partner #estimate{scroll-margin-top:20px;margin-top:clamp(45px,5vw,70px);display:grid;grid-template-columns:1.65fr 1fr;gap:12px;font-variant-numeric:tabular-nums}
+.partner .sheet,.partner .total{min-width:0;border-radius:26px;padding:clamp(22px,3vw,40px)}
+.partner .sheet{background:#f6f6f6}
+.partner .sheet h2{font-size:clamp(25px,2.4vw,32px);margin-bottom:32px}
+.partner .line,.partner .headings{display:grid;grid-template-columns:minmax(0,1fr) 158px minmax(106px,.55fr);gap:12px;align-items:center}
+.partner .line{padding:18px 0;border-bottom:1px solid #ddd}
+.partner .headings{color:#606060;font-size:14px;padding-bottom:12px;border-bottom:1px solid #ddd}
+.partner .headings :nth-child(2){text-align:center}
+.partner .headings :last-child,.partner .subtotal{text-align:right}
+.partner .subtotal,.partner .line label{font-weight:600;font-size:16px}
+.partner .line small,.partner .reset-row small{margin:0}
+.partner .counter{display:flex;align-items:center;border-radius:99px;background:#fff;border:1px solid #ddd}
+.partner button{font:inherit;color:#111;cursor:pointer;background:none;border:0;min-height:44px}
+.partner .counter button{font-size:22px;width:44px;flex:none;border-radius:50%}
+.partner .counter button:disabled{color:#999;cursor:default}
+.partner .counter button:enabled:hover{background:#eee}
+.partner .counter input[type=text]{padding:0;text-align:center;font-size:16px;min-height:40px;border:0;width:100%;border-radius:4px}
+.partner .reset-row{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:12px}
+.partner #reset{font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.partner #calc-error:not(:empty){margin-top:8px}
+.partner .total{display:flex;flex-direction:column;align-items:start;justify-content:center;color:#fff;background:#101010}
+.partner .total output{font-size:clamp(36px,4vw,58px);letter-spacing:-.055em;font-weight:650;line-height:1.1;margin:18px 0 10px}
+.partner .total output.long{font-size:24px}
+.partner #basis{color:#ddd}
+.partner .total small{margin-top:38px;color:#bbb}
+.partner .below,.partner .application p+p{margin-top:20px}
+.partner .catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.partner .catalog a{display:flex;flex-direction:column;border:1px solid #e5e5e5;border-radius:18px;padding:12px 12px 20px;text-align:center}
+.partner .catalog a:hover{border-color:#aaa}
+.partner .catalog img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;margin-bottom:12px}
+.partner .catalog span{font-weight:600;margin-top:15px}
+.partner .catalog small{margin-top:3px}
+.partner .resources{grid-template-columns:1fr 1fr}
+.partner .resources h2,.partner .application h2{font-size:26px;margin:12px 0}
+.partner .application h2{margin-top:34px}
+@media(max-width:1020px){.partner #estimate{grid-template-columns:1fr}.partner .catalog{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:680px){
+ .partner .catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .partner .resources{grid-template-columns:1fr}
+ .partner .sheet,.partner .total{padding:22px 16px}
+ .partner .sheet h2{margin-bottom:8px}
+ .partner .headings{display:none}
+ .partner .line{grid-template-columns:1fr auto;gap:10px}
+ .partner .line>div:first-child{grid-column:1/-1}
+ .partner .counter{max-width:158px}
+ .partner .subtotal{font-size:14px}
+ .partner .hero-actions{flex-direction:column}
+ .partner .catalog a{padding:6px 6px 15px}
+ .partner .total small{margin-top:22px}
+}
