@@ -1,0 +1,20 @@
+{
+  "functions": {"predeploy":["node scripts/block-020a-deploy.mjs"],"source":"functions", "runtime":"nodejs24"},
+  "firestore": {"predeploy":["node scripts/block-020a-deploy.mjs"],"rules":"firestore.020a.rules"},
+  "hosting": {
+    "predeploy":["node scripts/block-020a-deploy.mjs"],"public":".cache/020a-public",
+    "rewrites":[{"source":"/api/newsletter","function":{"functionId":"newsletter","region":"us-central1"}}],
+    "headers":[{"source":"**","headers":[
+      {"key":"Cache-Control","value":"no-store"},
+      {"key":"X-Robots-Tag","value":"noindex, nofollow"},
+      {"key":"Content-Security-Policy","value":"connect-src 'self'; form-action 'none'; frame-ancestors 'none'"}
+    ]}]
+  },
+  "emulators":{
+    "singleProjectMode":true,
+    "ui":{"enabled":false},
+    "hosting":{"host":"127.0.0.1","port":5020},
+    "functions":{"host":"127.0.0.1","port":5021},
+    "firestore":{"host":"127.0.0.1","port":8086}
+  }
+}

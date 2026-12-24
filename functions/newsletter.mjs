@@ -1,7 +1,9 @@
 // Adapter for a future HTTPS function. No deployment entry point or secrets here.
 // admit must enforce bot checks and shared rate limits before any provider call.
+export const demoOrigin = 'http://127.0.0.1:5020';
 export function newsletterHandler({ origin, secret, admit, send = fetch }) {
-  if (origin !== 'https://mybizdigital-staging.web.app' ||
+  const simulation = origin === demoOrigin && typeof send === 'function' && send !== fetch;
+  if ((!simulation && origin !== 'https://mybizdigital-staging.web.app') ||
       typeof secret !== 'function' || typeof admit !== 'function') {
     throw Error('Missing staging newsletter safeguards');
   }
@@ -17,6 +19,7 @@ export function newsletterHandler({ origin, secret, admit, send = fetch }) {
         Object.keys(data).length !== 2) return reply(400);
     const email = data.email.trim();
     const [local, domain] = email.split('@');
+    if (simulation && domain?.toLowerCase() !== 'example.invalid') return reply(400);
     if (email.length > 254 || local.length > 64 || !domain ||
         !/^[a-z0-9_+%'-]+(?:\.[a-z0-9_+%'-]+)*@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(email) ||
         domain.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) return reply(400);

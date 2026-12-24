@@ -14,7 +14,7 @@ export function newsletterFooter(html, settings) {
 }
 
 // The public static build stays disabled. Preview validation never submits data.
-export function prepareNewsletter(footer, requestConfirmation) {
+export function prepareNewsletter(footer, requestConfirmation, simulation = false) {
   if (requestConfirmation !== null && typeof requestConfirmation !== 'function') throw Error('Missing newsletter transport');
   const box = footer.querySelector('.mbd-f-subscribe-box');
   const email = box.querySelector('input');
@@ -23,10 +23,13 @@ export function prepareNewsletter(footer, requestConfirmation) {
   const consent = document.createElement('label');
   consent.className = 'mbd-phase1-newsletter-consent';
   consent.innerHTML = '<input type="checkbox" required> <span>I agree to receive product updates and promotions by email via Brevo. I can unsubscribe at any time. See our <a href="privacy-policy.html">Privacy Policy</a>.</span>';
-  footer.querySelector('.mbd-phase1-newsletter-unavailable').replaceWith(consent);
+  const unavailable = footer.querySelector('.mbd-phase1-newsletter-unavailable');
+  const privacy = unavailable.querySelector?.('a');
+  if (privacy) consent.querySelector('a').href = privacy.href;
+  unavailable.replaceWith(consent);
   const check = consent.querySelector('input');
   const preview = requestConfirmation === null;
-  const prompt = preview ? 'Local preview only. No email will be sent.' : 'Check your email to complete sign-up after you request updates.';
+  const prompt = simulation ? 'Local simulation only. Use an @example.invalid address. No email will be sent.' : preview ? 'Local preview only. No email will be sent.' : 'Check your email to complete sign-up after you request updates.';
   function status(message, accepted = false) {
     note.textContent = message;
     note.style.color = accepted ? '#73cfa6' : '';
@@ -51,7 +54,7 @@ export function prepareNewsletter(footer, requestConfirmation) {
       if (result?.status !== 'accepted') throw Error('Request not accepted');
       email.value = '';
       check.checked = false;
-      status('Almost there! Check your email to confirm your subscription.', true);
+      status(simulation ? 'Simulation accepted. No email sent or subscription created.' : 'Almost there! Check your email to confirm your subscription.', true);
     } catch {
       status('We could not request confirmation. Please try again later.');
     } finally {

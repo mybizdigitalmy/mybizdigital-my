@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Anonymous and authenticated clients have no direct access. Server SDK only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

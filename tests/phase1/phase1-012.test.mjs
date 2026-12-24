@@ -12,7 +12,7 @@ function store() {
   const rows = new Map();
   let queue = Promise.resolve();
   return {rows, collection:()=>({doc:id=>id}),runTransaction(fn) {
-    queue = queue.then(()=>fn({get:id=>({data:()=>rows.get(id)}),set:(id,data)=>rows.set(id,data)}));
+    queue = queue.then(()=>fn({get:id=>({exists:rows.has(id),data:()=>rows.get(id)}),create:(id,data)=>rows.set(id,data),set:(id,data)=>rows.set(id,data)}));
     return queue;
   }};
 }
@@ -58,7 +58,7 @@ test('single-use proof, duplicate address and concurrent requests do not send tw
   assert.deepEqual(results.map(r=>r.status).sort(),[202,429]);
   assert.equal((await f.post('one','another@example.invalid')).status,429);
   assert.equal(f.sent.length,1);
-  assert.equal(f.db.rows.size,3);
+  assert.equal(f.db.rows.size,4);
   const saved=JSON.stringify([...f.db.rows]);
   for(const data of [email,ip,'provider-fixture','verification-fixture']) assert.ok(!saved.includes(data));
 });
