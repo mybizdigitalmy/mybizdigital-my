@@ -1,0 +1,8 @@
+title: MyBizDigital staging newsletter transactions
+description: Point reads, quota updates and consent receipt creation in staging
+stage: GA
+includedPermissions:
+  - datastore.databases.get
+  - datastore.entities.get
+  - datastore.entities.create
+  - datastore.entities.update

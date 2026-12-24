@@ -44,24 +44,29 @@ export function reserveQuota(db, pepper, ip, email, now = Date.now(), proofToken
 
 // clientAddress must be provided by a trusted ingress adapter, never a submitted header.
 // Supply server secret getters so values are read only during a request.
-export function stagingNewsletter({projectId, db, clientAddress, brevoKey, turnstileKey, quotaKey, send = fetch}) {
+export function stagingNewsletter({projectId, db, clientAddress, brevoKey, turnstileKey, quotaKey, send = fetch, privateTest}) {
   const local = projectId === 'demo-mbd-020a' && typeof send === 'function' && send !== fetch;
   if ((!local && projectId !== 'mybizdigital-staging') || !db ||
-      ![clientAddress,brevoKey,turnstileKey,quotaKey].every(x=>typeof x === 'function')) {
+      (!privateTest && typeof clientAddress !== 'function') ||
+      ![brevoKey,turnstileKey,quotaKey].every(x=>typeof x === 'function')) {
     throw Error('Missing staging bindings');
   }
   return newsletterHandler({
-    origin: local ? demoOrigin : 'https://' + hostname, secret: brevoKey, send,
+    origin: local ? demoOrigin : 'https://' + hostname, secret: brevoKey, send, listId: privateTest?.listId,
     async admit(req, email) {
       const token = req.get('x-turnstile-token');
       if (typeof token !== 'string' || !/^[!-~]{1,2048}$/.test(token)) return false;
-      const ip = clientAddress(req);
+      // A single private tester shares one bucket. Never trust proxy headers or
+      // pass a synthetic address to Cloudflare.
+      if (privateTest && (email !== privateTest.email || !Number.isSafeInteger(privateTest.listId) ||
+          privateTest.listId <= 0 || privateTest.listId === 3)) return false;
+      const ip = privateTest ? '0.0.0.0' : clientAddress(req);
       if (typeof ip !== 'string' || !isIP(ip)) return false;
       const secret = await turnstileKey();
       if (typeof secret !== 'string' || !secret.trim()) return false;
       const check = await send(siteverify, {
         method:'POST', redirect:'error', signal: AbortSignal.timeout(4000),
-        body: new URLSearchParams({secret, response:token, remoteip:ip})
+        body: new URLSearchParams({secret, response:token, ...(privateTest ? {} : {remoteip:ip})})
       });
       if (check.status !== 200) return false;
       const proof = await check.json();

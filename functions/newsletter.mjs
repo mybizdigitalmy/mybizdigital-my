@@ -1,9 +1,9 @@
 // Adapter for a future HTTPS function. No deployment entry point or secrets here.
 // admit must enforce bot checks and shared rate limits before any provider call.
 export const demoOrigin = 'http://127.0.0.1:5020';
-export function newsletterHandler({ origin, secret, admit, send = fetch }) {
+export function newsletterHandler({ origin, secret, admit, send = fetch, listId = 3 }) {
   const simulation = origin === demoOrigin && typeof send === 'function' && send !== fetch;
-  if ((!simulation && origin !== 'https://mybizdigital-staging.web.app') ||
+  if (!Number.isSafeInteger(listId) || listId <= 0 || (!simulation && origin !== 'https://mybizdigital-staging.web.app') ||
       typeof secret !== 'function' || typeof admit !== 'function') {
     throw Error('Missing staging newsletter safeguards');
   }
@@ -30,7 +30,7 @@ export function newsletterHandler({ origin, secret, admit, send = fetch }) {
       const response = await send('https://api.brevo.com/v3/contacts/doubleOptinConfirmation', {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
         headers: {'api-key': key, 'Content-Type': 'application/json'},
-        body: JSON.stringify({email, includeListIds: [3], templateId: 5,
+        body: JSON.stringify({email, includeListIds: [listId], templateId: 5,
           redirectionUrl: origin + '/#mbd-footer-newsletter-title'})
       });
       // Never publish a contact lookup, provider error, or claim a subscription.
