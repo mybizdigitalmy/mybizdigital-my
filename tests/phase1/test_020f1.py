@@ -7,6 +7,7 @@ import harden as h
 
 class TestIAM(unittest.TestCase):
     def setUp(self):
+        h.write_attempted=False
         self.owner='owner@example.invalid'
         self.cond={'title':'Temporary020DBuild','expression':'request.time < timestamp("2026-12-25T07:58:54Z")'}
         self.other='serviceAccount:other@example.invalid'
@@ -31,6 +32,9 @@ class TestIAM(unittest.TestCase):
     def cli(self,*args):
         if args[:2]==('config','get-value'):
             return {'project':self.project,'auth/impersonate_service_account':'','account':self.owner}[args[2]]
+        if args[:3]==('iam','roles','describe'):
+            self.assertEqual(args, ('iam','roles','describe','roles/run.builder','--format=json'))
+            return json.dumps({'name':'roles/run.builder','includedPermissions':self.perms})
         assert args[-2:]==('--project=mybizdigital-staging','--format=json')
         return json.dumps(self.dispatch(*args[:-2]))
 
@@ -60,7 +64,6 @@ class TestIAM(unittest.TestCase):
             if a[2]=='describe':return self.new
             if a[2:4]==('keys','list'):return self.keys
             if a[2]=='get-iam-policy':return {}
-        if a[:3]==('iam','roles','describe'):return {'includedPermissions':self.perms}
         if a[:3]==('run','services','describe'):
             return {'spec':{'template':{'spec':{'serviceAccountName':self.runtime}}},
                     'status':{'latestReadyRevisionName':h.SVC+'-00001-p9b'},'metadata':{}}
@@ -77,6 +80,22 @@ class TestIAM(unittest.TestCase):
             h.main(mode)
         return out.getvalue()
 
+    def test_literal_role_arguments(self):
+        with patch.object(h,'cli',self.cli):
+            self.assertRaises(AssertionError,h.cloud,'iam','roles','describe',h.ROLE)
+            h.preflight()
+    def test_sanitized_error(self):
+        error=h.subprocess.CalledProcessError(2,[],stderr='PERMISSION_DENIED fake@example.invalid raw-personal-data')
+        with patch.object(h.subprocess,'run',side_effect=error):
+            with self.assertRaises(h.Stop) as caught:
+                h.cli('iam','roles','describe',h.ROLE,'--format=json')
+            self.assertIn('iam roles describe failed (PERMISSION_DENIED',str(caught.exception))
+            self.assertNotIn('fake@',str(caught.exception))
+            self.assertFalse(h.write_attempted)
+    def test_write_tracking(self):
+        with patch.object(h.subprocess,'run',side_effect=h.subprocess.TimeoutExpired([],100)):
+            self.assertRaises(h.Stop,h.cloud,'iam','service-accounts','create',h.NAME)
+            self.assertTrue(h.write_attempted)
     def test_read_only(self):
         result=self.execute('audit')
         self.assertFalse(self.ops)

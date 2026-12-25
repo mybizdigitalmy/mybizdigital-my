@@ -28,6 +28,8 @@ PERMS = {'artifactregistry.repositories.' + x for x in
              'logging.logEntries.create', 'source.repos.get', 'storage.objects.get'}
 REGION_ARG = '--region=' + REGION
 
+write_attempted = False
+
 class Stop(Exception):
     pass
 
@@ -36,12 +38,25 @@ def require(ok, reason):
         raise Stop(reason)
 
 def cli(*args):
+    global write_attempted
+    if args[:3] == ('iam','service-accounts','create') or args[:2] == ('projects','set-iam-policy'):
+        write_attempted = True
     try:
         return subprocess.run(['gcloud', *args, '--quiet'], capture_output=True, text=True,
                               check=True, timeout=100).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        raise Stop('gcloud failed at ' + ' '.join(args[:2]) +
-                   '. Check permissions and console state. Do not enable APIs automatically.') from None
+    except (OSError, subprocess.SubprocessError) as exc:
+        # Only print fixed labels. CLI errors can contain account details and URLs.
+        label = ' '.join(args[:3] if args[0] in ('iam','run','compute') else args[:2])
+        if args[:3] == ('iam','service-accounts','keys'):
+            label += ' list'
+        raw = (getattr(exc, 'stderr', '') or '')
+        raw = raw.decode(errors='replace') if isinstance(raw, bytes) else raw
+        category = next((x for x in ('SERVICE_DISABLED','PERMISSION_DENIED','UNAUTHENTICATED',
+                         'NOT_FOUND','ALREADY_EXISTS','ABORTED','INVALID_ARGUMENT','INVALID VALUE',
+                         'UNRECOGNIZED ARGUMENTS','FAILED_PRECONDITION','RESOURCE_EXHAUSTED',
+                         'UNAVAILABLE','FORBIDDEN') if x in raw.upper()),type(exc).__name__)
+        raise Stop('gcloud '+label+' failed ('+category+', exit '+
+                   str(getattr(exc,'returncode','unknown'))+'). No API activation requested.') from None
 
 def cloud(*args):
     return json.loads(cli(*args, '--project='+PROJECT, '--format=json') or 'null')
@@ -148,7 +163,9 @@ def guard():
     return p,owner
 
 def preflight():
-    role=cloud('iam','roles','describe',ROLE)
+    # Predefined role names are global. An explicit --project selects a custom role.
+    role=json.loads(cli('iam','roles','describe',ROLE,'--format=json'))
+    require(role.get('name')==ROLE and not role.get('deleted'), 'Unexpected predefined role')
     require(set(role['includedPermissions'])==PERMS,'Cloud Run Builder definition changed. Review first.')
     svc=cloud('run','services','describe',SVC,REGION_ARG,'--platform=managed')
     access=cloud('run','services','get-iam-policy',SVC,REGION_ARG,'--platform=managed')
@@ -205,7 +222,7 @@ def inventory():
 
 def main(mode):
     os.umask(0o077)
-    print('020F.1',mode,PROJECT,REGION,flush=True)
+    print('020F.1 v2',mode,PROJECT,REGION,flush=True)
     p,owner=guard()
     a=find_sa()
     if mode=='rollback':
@@ -254,4 +271,6 @@ if __name__=='__main__':
         main(parser.parse_args().mode)
     except (Stop,KeyError,TypeError,ValueError,AttributeError,OSError,KeyboardInterrupt) as e:
         print('STOP',str(e) if isinstance(e,Stop) else 'Incomplete metadata check.')
-        raise SystemExit('Review staging state with audit. Partial changes are possible. No automatic retry.')
+        if write_attempted:
+            raise SystemExit('A write was attempted. Check staging with audit before any retry.')
+        raise SystemExit('Stopped before any write. No changes made by this run.')
