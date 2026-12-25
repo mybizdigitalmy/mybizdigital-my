@@ -44,9 +44,18 @@ def read_archive(bucket,obj,generation=''):
     meta=c.cloud('storage','buckets','describe','gs://'+bucket,'--raw')
     require(str(meta['projectNumber'])==N and meta['name']==bucket,'Bucket ownership uncertain')
     uri='gs://'+bucket+'/'+obj+('#'+generation if generation else '')
-    r=subprocess.run(['gcloud','storage','cat',uri,'--range=0-524287','--project='+P,'--quiet'],
+    info=c.cloud('storage','objects','describe',uri)
+    version=str(info['generation'])
+    require(re.fullmatch('[1-9][0-9]{0,24}',version) and (not generation or version==generation),
+            'Unexpected object generation')
+    size=int(info['size'])
+    require(0<size<524288,'Unexpected archive size')
+    if not generation:
+        uri+='#'+version
+    r=subprocess.run(['gcloud','storage','cat',uri,'--project='+P,'--quiet'],
                      capture_output=True,timeout=90)
     require(r.returncode==0,'Source read unavailable. Check retention and read access.')
+    require(len(r.stdout)==size,'Downloaded size differs from metadata')
     return r.stdout
 
 def source(b,manifest):

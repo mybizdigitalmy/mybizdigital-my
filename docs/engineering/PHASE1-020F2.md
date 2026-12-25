@@ -23,3 +23,11 @@ Run `python3 -m unittest discover -s tests/phase1 -p 'test_020f*.py'` and `(cd f
 ## Corrected validation package
 
 The first build failed at step 1 with EACCES opening /app/website-020f.mjs. The private local umask carried through into the seven tar entries. The corrected archive sets only those regular files to 0644 for the non-root container user. The local archive stays 0600. A distinct tag and marker preserve the previous record. A fresh submission requires the original failed staging build. Use check after interruption. Leave IAM and the original marker unchanged.
+
+## Validation result · 26 December 2026 MYT
+
+Operator Cloud Shell evidence confirms build 19f69e2b-a684-43a4-9280-88a4b73ef9b0 in mybizdigital-staging, asia-southeast1. Both Docker steps succeeded under the dedicated builder. The build record reported no image publication. The first verifier expected a direct source path. The resolved source was in the project's Cloud Build bucket. The initial ranged read failed. A subsequent full read after metadata checks verified the exact resolved generation, all seven SHA-256 digests and modes, and byte equality with the original upload. No further build is needed for this validation.
+
+The reusable review now checks object size before the full read and pins both reads to their respective generations. This revision was tested locally. The live evidence used the operator's one-off full-read check.
+
+The default compute account still held direct Editor at review time. The regional history included one default or implicit build. Checks covered global and Singapore triggers and returned Run services. Compute inventory was skipped. The empty audit sample cannot rule out other dependencies. Keep Editor removal pending a separate dependency review. No release, registry push, website activation, live provider connectivity or new email test was established by this build.

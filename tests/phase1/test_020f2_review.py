@@ -1,5 +1,6 @@
 import io,json,runpy,subprocess,sys,tarfile,tempfile,unittest
 from pathlib import Path
+from unittest.mock import patch
 
 class Review(unittest.TestCase):
     def setUp(self):
@@ -27,6 +28,7 @@ class Review(unittest.TestCase):
         def capture(*args):
             self.calls.append(args)
             return self.data
+        self.reader=m['read_archive']
         m['read_archive']=capture
     def run_check(self):
         self.m['source'](self.build,self.manifest)
@@ -56,3 +58,20 @@ class Review(unittest.TestCase):
         with self.assertRaises(self.m['c'].Stop):
             self.run_check()
         self.assertFalse(self.calls)
+    def test_full_read_pins_original(self):
+        m=self.m
+        with patch.object(m['c'],'cloud',side_effect=[dict(projectNumber=m['N'],name=m['ORIGINAL']),
+                dict(generation='99',size=str(len(self.data)))]), patch.object(subprocess,'run') as run:
+            run.return_value=subprocess.CompletedProcess([],0,self.data)
+            self.assertEqual(self.reader(m['ORIGINAL'],self.obj),self.data)
+            self.assertIn('gs://'+m['ORIGINAL']+'/'+self.obj+'#99',run.call_args.args[0])
+            self.assertFalse(any(x.startswith('--range') for x in run.call_args.args[0]))
+
+    def test_metadata_guard(self):
+        m=self.m
+        for version,size in [('99',524288),('98',42),('99',0)]:
+            with patch.object(m['c'],'cloud',side_effect=[dict(projectNumber=m['N'],name=m['ORIGINAL']),
+                    dict(generation=version,size=size)]), patch.object(subprocess,'run') as run:
+                with self.assertRaises(m['c'].Stop):
+                    self.reader(m['ORIGINAL'],self.obj,'99')
+                run.assert_not_called()
