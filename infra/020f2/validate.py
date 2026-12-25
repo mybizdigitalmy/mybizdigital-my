@@ -62,9 +62,15 @@ def submit(directory,config):
     # Fixed isolated context. Only the seven checked files exist under directory.
     import tarfile
     archive=directory.parent/'source.tgz'
+    def source_mode(info):
+        # Docker COPY defaults to root ownership. USER node needs read access.
+        # Keep the local files and archive private under umask 077.
+        require(info.isfile(), 'Unexpected source entry')
+        info.mode=0o644
+        return info
     with tarfile.open(archive,'w:gz') as t:
         for f in sorted(directory.iterdir()):
-            t.add(f,arcname=f.name)
+            t.add(f,arcname=f.name,filter=source_mode,recursive=False)
     with STAMP.open('x') as marker:
         marker.write(dest)
     cli('storage','cp','--if-generation-match=0',str(archive),dest,'--project='+PROJECT)

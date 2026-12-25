@@ -24,8 +24,12 @@ class Validation(unittest.TestCase):
 
     def copy(self,*args):
         self.assertEqual(args[:3],('storage','cp','--if-generation-match=0'))
+        self.assertEqual(Path(args[3]).stat().st_mode & 0o777,0o600)
         with tarfile.open(args[3]) as t:
             self.assertEqual(set(t.getnames()),set(json.loads(Path('infra/020f1/sha256.json').read_text())))
+            for entry in t:
+                self.assertTrue(entry.isfile())
+                self.assertEqual(entry.mode,0o644,entry.name)
 
     def cloud(self,*args):
         m=self.m
