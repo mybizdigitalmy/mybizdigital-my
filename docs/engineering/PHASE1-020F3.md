@@ -1,0 +1,23 @@
+# 020F.3 · Staging IAM and newsletter readiness
+
+26 December 2026 MYT. Base 4f5d2f7aa1380e51608113cc0ac9cf027be2ee77. Separate staging branch only. The owner approved conditional removal of the staging default compute account's direct Editor role. No website release, new paid infrastructure, Brevo change, or message is included.
+
+## Operator
+
+Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
+
+The package validates the staging ID and number, owner, dedicated builder, exact 020F.2 build and Docker steps, private revision, runtime role and direct secret policies. Previous evidence covers the immutable build's source archive. No new build or source upload occurs. The checks use a short-lived gcloud credential in memory for HTTPS GET requests to run.googleapis.com and cloudbuild.googleapis.com. No authentication values, secret payloads or raw logs are printed. No new APIs are requested.
+
+The package screens enabled services, project parent, default-account key and service account grants, available 90-day logs, discovered Run regions and the published Cloud Build locations plus global. It expects one private service and the three known builds. Additional services, unknown builds, triggers, jobs, worker pools, unreviewed APIs, partial pages, inaccessible regions or unrecognized policies block the change. The API list is a conservative project-specific screen. This does not prove a lack of unlogged or external consumers. The scan and IAM write are separate. The etag protects the policy only.
+
+If all checks pass the only permitted change is removal of the default compute member from the unconditional staging roles/editor binding. The tool compares the resulting policy and rechecks 020D. It never disables the account. Future source builds must explicitly select mbd-staging-builder. Monitor failed builds after IAM propagation. If an unrelated workload fails, pause new runs, identify the actual permission and restore only the necessary binding through a separately reviewed change. Never restore an old policy wholesale.
+
+## Local release evidence
+
+Node 24 build produced 52 HTML pages and 21 integrated footers. Tests passed for 20 Node cases and 13 emulator cases (overlapping coverage). Chromium passed at 360, 768 and 1440 pixels with synthetic providers. Check the candidate manifest by rebuilding with node scripts/build-020f.mjs and running sha256sum -c infra/020f3/candidate.sha256 from repository root. The manifest covers the local candidate, hosting config and Docker inputs. Review any drift before release.
+
+## Network decision
+
+Default shared Run egress is unsuitable for the account's IP allowlist. Compute was absent in the 020F.2 screen. A regional manual NAT candidate, if reported, still needs verification of dedicated ownership, routing and budget. No stable outbound path has been proven. Preserve the shared API and SMTP protections. Keep the website unavailable until an approved route, staging deployment approval and separate email consent exist. Do not reuse the confirmed 020E recipient.
+
+References: [Cloud Build locations](https://docs.cloud.google.com/build/docs/locations), [IAM policy updates](https://docs.cloud.google.com/iam/docs/granting-changing-revoking-access), [Cloud Run egress](https://docs.cloud.google.com/run/docs/configuring/static-outbound-ip), [Brevo IP review](https://help.brevo.com/hc/en-us/articles/5740111683858).

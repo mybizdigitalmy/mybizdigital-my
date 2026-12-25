@@ -1,0 +1,227 @@
+"""020F.3. Conditional removal of one staging Editor membership. No deployment."""
+import copy, concurrent.futures, http.client, json, os, re, sys, tempfile, time, zipfile
+import checks as c
+import review as previous
+
+P,R,N=c.PROJECT,c.REGION,c.NUMBER
+require=c.require
+# Snapshot of the published Cloud Build regions, plus global.
+BUILD_REGIONS="""global africa-south1 asia-east1 asia-east2 asia-northeast1 asia-northeast2
+asia-northeast3 asia-south1 asia-south2 asia-southeast1 asia-southeast2 asia-southeast3
+australia-southeast1 australia-southeast2 europe-central2 europe-north1 europe-north2
+europe-southwest1 europe-west1 europe-west2 europe-west3 europe-west4 europe-west6
+europe-west8 europe-west9 me-central1 me-central2 me-west1 northamerica-northeast1
+northamerica-northeast2 northamerica-south1 southamerica-east1 southamerica-west1
+us-central1 us-east1 us-east4 us-east5 us-south1 us-west1 us-west2 us-west3 us-west4""".split()
+# Reject unreviewed service surfaces. Compute, Functions and schedulers require separate inspection.
+BASE=set("""apikeys artifactregistry bigquery bigqueryconnection bigquerydatapolicy
+bigquerymigration bigqueryreservation bigquerystorage cloudapis cloudasset cloudbuild
+clouddebugger cloudlogging cloudprofiler cloudresourcemanager
+cloudtrace containerregistry dataform datastore fcm fcmregistrations firebase
+firebaseappcheck firebaseappdistribution firebaseauth
+firebasedatabase firebasedynamiclinks firebasehosting
+firebaseinstallations firebaseml firebaseremoteconfig firebaseremoteconfigrealtime
+firebaserules firebasestorage firestore iam iamcredentials identitytoolkit logging
+mobilecrashreporting monitoring oauth2 oslogin policyanalyzer policysimulator
+pubsub recommender run runtimeconfig secretmanager securetoken servicemanagement
+serviceusage sql-component storage storage-api storage-component sts testing
+toolresults cloudbilling firebasevertexai""".split())
+hold=[]
+def check(label,fn):
+    try:
+        fn()
+        print('PASS',label,flush=True)
+    except Exception as e:
+        reason=str(e) if isinstance(e,c.Stop) else type(e).__name__
+        print('HOLD',label,reason,flush=True)
+        hold.append(label)
+
+def direct(p):
+    old=c.grants(p,c.OLD)
+    require(len(old)<=1 and all(b['role']=='roles/editor' and not b.get('condition') and
+        b['members'].count(c.OLD)==1 for b in old),'Unexpected default account grants')
+    return bool(old)
+
+def change(p):
+    q=copy.deepcopy(p)
+    if direct(q):
+        b=c.grants(q,c.OLD)[0]
+        b['members'].remove(c.OLD)
+        if not b['members']:
+            q['bindings'].remove(b)
+    return q
+
+def context(p,owner):
+    require(not c.cloud('projects','describe',P).get('parent'),'Review inherited organization/folder policy')
+    require(c.grants(p,c.MEMBER),'Builder role missing')
+    require(not any(b['role'] in ('roles/owner','roles/editor') and
+        set(b['members'])-{owner,c.OLD} for b in p['bindings']),'Additional privileged principals')
+    c.validate_sa(c.find_sa() or {})
+    for email in (c.DEFAULT,c.RUNTIME):
+        require(c.cloud('iam','service-accounts','keys','list','--iam-account='+email,'--managed-by=user')==[],
+                'User-managed key present')
+        require(not c.cloud('iam','service-accounts','get-iam-policy',email).get('bindings'),
+                'Direct impersonation grant present')
+    revisions=c.cloud('run','revisions','list','--service='+c.SVC,c.REGION_ARG)
+    require(len(revisions)==1 and revisions[0]['metadata']['name']==c.SVC+'-00001-p9b'
+            and revisions[0]['spec']['serviceAccountName']==c.RUNTIME,'Check active revision identities')
+    role=c.cloud('iam','roles','describe','mbdNewsletterBackend')
+    require(role.get('stage')=='GA' and not role.get('deleted') and set(role['includedPermissions'])=={
+            'datastore.entities.get','datastore.entities.update','datastore.entities.create','datastore.databases.get'},
+            'Runtime role requires inspection')
+
+def build():
+    b=c.cloud('builds','describe',previous.ID,c.REGION_ARG)
+    with zipfile.ZipFile(sys.argv[0]) as z:
+        previous.build_checks(b,z.read('smoke.mjs').decode())
+    # Source bytes previously verified for this immutable build ID.
+    s=b['sourceProvenance']['resolvedStorageSource']
+    require(s['bucket']==P+'_cloudbuild' and s['generation'] and s['object'].startswith('source/'),
+            'Build provenance changed')
+
+def services():
+    active={s['config']['name'] for s in c.cloud('services','list','--enabled')}
+    require({x+'.googleapis.com' for x in ('cloudbuild','run','logging')}<=active,'Incomplete API inventory')
+    if 'compute.googleapis.com' in active:
+        routers=c.cloud('compute','routers','list')
+        print('Regional manual NAT candidates',sum(x.get('region','').endswith('/'+R) and
+            any(n.get('natIpAllocateOption')=='MANUAL_ONLY' and n.get('natIps') for n in x.get('nats',[]))
+            for x in routers))
+    else:
+        print('Compute API absent. No local NAT path verified.')
+    other=active-{x+'.googleapis.com' for x in BASE}
+    if other:
+        print('Review additional Google APIs',', '.join(sorted(x for x in other if x.endswith('.googleapis.com'))))
+    require(not other,'Unreviewed API dependencies')
+
+def logs():
+    events=c.cloud('logging','read','protoPayload.authenticationInfo.principalEmail="'+c.DEFAULT+
+        '" OR protoPayload.authenticationInfo.serviceAccountDelegationInfo.firstPartyPrincipal.principalEmail="'+
+        c.DEFAULT+'"','--freshness=90d','--limit=101')
+    require(isinstance(events,list) and not events,'Observed use of default identity in available logs')
+    print('No default identity events returned. Logging coverage is limited.')
+
+def rows(token,region,kind):
+    require(re.fullmatch('[a-z0-9-]+',region),'Invalid location')
+    build=kind in ('triggers','builds')
+    host='cloudbuild.googleapis.com' if build else 'run.googleapis.com'
+    version='v1' if build else 'v2'
+    path='/'+version+'/projects/'+P+'/locations/'+region+'/'+kind
+    fields={'services':'services(name,template/serviceAccount,latestReadyRevision),unreachable',
+            'jobs':'jobs(name)','workerPools':'workerPools(name)','triggers':'triggers(id)',
+            'builds':'builds(id,status,serviceAccount,createTime)'}[kind]
+    for attempt in range(2):
+        conn=http.client.HTTPSConnection(host,timeout=18)
+        try:
+            conn.request('GET',path+'?fields=nextPageToken,'+fields,
+                         headers={'Authorization':'Bearer '+token})
+            r=conn.getresponse()
+            data=r.read()
+            if r.status in (429,500,502,503,504) and not attempt:
+                time.sleep(2)
+                continue
+            require(r.status==200,'HTTP '+str(r.status))
+            body=json.loads(data)
+            require(isinstance(body,dict) and not body.get('nextPageToken') and not body.get('unreachable')
+                    and isinstance(body.get(kind,[]),list),'Incomplete inventory')
+            return body.get(kind,[])
+        finally:
+            conn.close()
+
+def evaluate(result):
+    svc=[]
+    known=set()
+    for (reg,kind),items in result.items():
+        if kind=='services':
+            svc.extend((reg,x) for x in items)
+        elif kind=='builds':
+            for x in items:
+                account=x.get('serviceAccount','').split('/')[-1]
+                require(reg==R and x['status'] in ('SUCCESS','FAILURE'),'Other or unfinished build')
+                if x['id'] in (previous.ID,'aa9527a5-1236-4f05-b4a5-8257805a7212'):
+                    require(account==c.SA,'Builder mismatch')
+                else:
+                    require(account==c.DEFAULT and x['status']=='SUCCESS' and
+                        x['id']=='cbe7c95b-32b2-4764-b6de-90b2256469a2','Additional build dependency')
+                known.add(x['id'])
+        else:
+            require(not items,'Review '+kind+' in '+reg)
+    require(previous.ID in known and len(known)==3,'Build history incomplete')
+    require(len(svc)==1 and svc[0][0]==R,'Unexpected Run services')
+    s=svc[0][1]
+    require(s['name'].endswith('/services/'+c.SVC) and s['template']['serviceAccount']==c.RUNTIME
+        and s['latestReadyRevision'].endswith(c.SVC+'-00001-p9b'),'Unexpected runtime')
+
+def inventory():
+    regions={(r.get('locationId') or r['name'].split('/')[-1]) for r in c.cloud('run','regions','list')}
+    require(R in regions and len(regions)>=30,'Run region discovery incomplete')
+    tasks=[(r,k) for r in sorted(regions) for k in ('services','jobs','workerPools')]
+    tasks.extend((r,k) for r in BUILD_REGIONS for k in ('triggers','builds'))
+    print('Checking',len(regions),'Run and',len(BUILD_REGIONS),'Build locations. This can take several minutes.',flush=True)
+    # Short-lived local credential, used only for fixed Google HTTPS GETs. Never written or printed.
+    token=c.cli('auth','print-access-token','--project='+P)
+    results={}
+    errors={}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futures={pool.submit(rows,token,*t):t for t in tasks}
+        for i,f in enumerate(concurrent.futures.as_completed(futures),1):
+            task=futures[f]
+            try:
+                results[task]=f.result()
+            except Exception as e:
+                msg=str(e) if isinstance(e,c.Stop) else type(e).__name__
+                errors.setdefault((task[1],msg),[]).append(task[0])
+            if i%50==0:
+                print('Checked',i,'of',len(tasks),flush=True)
+    print('Objects returned', {k:sum(len(v) for (_,kind),v in results.items() if kind==k)
+            for k in ('services','jobs','workerPools','triggers','builds')})
+    for (kind,msg),locations in errors.items():
+        print('Incomplete',kind,msg,len(locations),'regions',','.join(sorted(locations)[:4]))
+    require(not errors and len(results)==len(tasks),'Partial inventory')
+    evaluate(results)
+
+def apply(p):
+    q=change(p)
+    require(p!=q and c.policy()==p,'Policy changed or already absent')
+    with tempfile.NamedTemporaryFile(mode='w',suffix='.json') as f:
+        json.dump(q,f)
+        f.flush()
+        print('Removing only direct default compute Editor, using policy etag.',flush=True)
+        c.cloud('projects','set-iam-policy',P,f.name)
+    require(c.normalized(c.policy())==c.normalized(q),'Post-write policy differs. Audit before further action.')
+    print('PASS direct Editor removed. Other project bindings preserved.')
+    c.preflight()
+
+def main():
+    os.umask(0o077)
+    require(sys.argv[1:] in ([],['audit'],['apply']),'Use audit or apply')
+    print('020F.3',P,'| No deployment, infrastructure creation or delivery.',flush=True)
+    hold.clear()
+    p,owner=c.guard()
+    present=direct(p)
+    print('Direct default compute Editor present',present)
+    check('020F.2 validated build identity and commands',build)
+    check('IAM dependencies',lambda:context(p,owner))
+    check('private runtime and secrets policy',c.preflight)
+    check('enabled service screen',services)
+    check('available audit sample',logs)
+    check('regional dependencies',inventory)
+    print('Brevo HOLD. No verified dedicated outbound route. Website delivery remains disabled.')
+    if hold:
+        print('HOLD. No IAM write. Review:',', '.join(hold))
+        return 2
+    if present and sys.argv[1:]==['apply']:
+        c.preflight()
+        apply(p)
+    else:
+        print('No write. Audit mode or direct Editor already absent.')
+    print('Direct Editor after review:',direct(c.policy()))
+    print('DONE. Future staging builds must explicitly select the dedicated builder.')
+    return 0
+
+if __name__=='__main__':
+    try:
+        sys.exit(main())
+    except (Exception,KeyboardInterrupt) as e:
+        print('STOP',str(e) if isinstance(e,c.Stop) else type(e).__name__)
+        sys.exit('Verify state with python3 ~/mbd-020f3.zip audit. No automatic retry.')
