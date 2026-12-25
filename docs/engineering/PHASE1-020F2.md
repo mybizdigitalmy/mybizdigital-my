@@ -1,0 +1,21 @@
+# PHASE1-020F.2 · Dedicated staging build validation
+
+Base d0044105d0d3d77b5a98f4024b0218bf0fc030d3. The operator's 020F.1 v2 output confirms creation and direct IAM checks. The previous regional build used the default compute account. A separate runtime serves private 020D. The 020E confirmation already passed. Do not repeat it.
+
+## Operator procedure
+
+Build from the repository root with `python3 infra/020f2/pack.py mbd-020f2.zip`. Upload the ZIP to the staging owner's Cloud Shell home and run `python3 ~/mbd-020f2.zip`. Keep the same home directory. Use only one session. The first run can incur normal Cloud Build, source storage and logging usage. No new service, bucket, repository, network, policy or deployment is requested.
+
+The package runs the 020F.1 identity and direct grant checks, reviews available regional inventory and global and regional triggers, then checks the existing staging bucket. It uploads one unique seven-file source archive to that bucket with create-only semantics. The source remains subject to the bucket's retention and lifecycle policy. Cloud Build uses the dedicated builder explicitly, a 600-second build timeout, and Cloud Logging. Docker runs the test with networking disabled and synthetic values. No image is published. No provider or database calls are needed. A pass validates this build path only. Registry push, live provider connectivity, deployment and website integration remain untested.
+
+On interruption use `python3 ~/mbd-020f2.zip check`. The local submission marker and regional build tag guard against repeats in the same home. They are not a distributed lock. If the marker exists without a matching build, review the staging bucket and build history before any manual recovery. Never remove the marker to force a retry. No service rollback is required. Leave 020D private and unchanged.
+
+## Release gates
+
+- Review default or implicit builds and triggers, other regions, inherited access and service dependencies before removing Editor. The earlier simulator window predates the December 25 build and omits unsupported events. This package leaves Editor unchanged. Specify the dedicated account explicitly for future staging builds.
+- Cloud Shell allowlist entries do not establish a trusted Cloud Run outbound route. Preserve Brevo protection. Verify existing dedicated egress before enabling delivery. No new NAT or shared IP range. Review temporary entries with the account owner separately.
+- Keep the website disabled. Require separate confirmation before any email. The previously confirmed 020E contact must not be reused for another opt-in.
+
+## Reproduction
+
+Run `python3 -m unittest discover -s tests/phase1 -p 'test_020f*.py'` and `(cd functions && node --input-type=module < ../infra/020f2/smoke.mjs)` with installed dependencies and Node 24. Local coverage includes mocked submission, duplicate prevention, wrong identity, public bucket, unexpected push configuration, missing history and closed HTTP routes. A live result requires the operator's Cloud Build record.
