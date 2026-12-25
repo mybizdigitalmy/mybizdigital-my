@@ -8,6 +8,7 @@ Thumbs.db
 # Dependencies or temporary outputs (not required by this static site)
 node_modules/
 dist/
+dist-020f/
 .cache/
 .env
 .env.*

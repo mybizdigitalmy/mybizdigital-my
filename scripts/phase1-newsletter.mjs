@@ -14,7 +14,7 @@ export function newsletterFooter(html, settings) {
 }
 
 // The public static build stays disabled. Preview validation never submits data.
-export function prepareNewsletter(footer, requestConfirmation, simulation = false) {
+export function prepareNewsletter(footer, requestConfirmation, simulation = false, operator = false) {
   if (requestConfirmation !== null && typeof requestConfirmation !== 'function') throw Error('Missing newsletter transport');
   const box = footer.querySelector('.mbd-f-subscribe-box');
   const email = box.querySelector('input');
@@ -29,7 +29,7 @@ export function prepareNewsletter(footer, requestConfirmation, simulation = fals
   unavailable.replaceWith(consent);
   const check = consent.querySelector('input');
   const preview = requestConfirmation === null;
-  const prompt = simulation ? 'Local simulation only. Use an @example.invalid address. No email will be sent.' : preview ? 'Local preview only. No email will be sent.' : 'Check your email to complete sign-up after you request updates.';
+  const prompt = operator ? 'Staging test only. Use the approved test address.' : simulation ? 'Local simulation only. Use an @example.invalid address. No email will be sent.' : preview ? 'Local preview only. No email will be sent.' : 'Check your email to complete sign-up after you request updates.';
   function status(message, accepted = false) {
     note.textContent = message;
     note.style.color = accepted ? '#73cfa6' : '';
@@ -45,20 +45,23 @@ export function prepareNewsletter(footer, requestConfirmation, simulation = fals
     }
     email.disabled = check.disabled = button.disabled = true;
     status('Requesting confirmation…');
+    let lock = false;
     try {
       const result = await requestConfirmation({email: email.value.trim(), consent: true});
       if (result?.status === 'challenge') {
-        status('Please wait for the security check, then try again.');
+        status(operator ? 'Security check failed. Please try again.' : 'Please wait for the security check, then try again.');
         return;
       }
       if (result?.status !== 'accepted') throw Error('Request not accepted');
+      lock = operator;
       email.value = '';
       check.checked = false;
       status(simulation ? 'Simulation accepted. No email sent or subscription created.' : 'Almost there! Check your email to confirm your subscription.', true);
     } catch {
-      status('We could not request confirmation. Please try again later.');
+      lock = operator;
+      status(operator ? 'Confirmation request unverified. Check the test logs before retrying.' : 'We could not request confirmation. Please try again later.');
     } finally {
-      email.disabled = check.disabled = button.disabled = false;
+      email.disabled = check.disabled = button.disabled = lock;
     }
   }
   email.addEventListener('input', () => status(prompt));
