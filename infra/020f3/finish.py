@@ -110,7 +110,84 @@ def logs():
     require(isinstance(events,list) and not events,'Observed use of default identity in available logs')
     print('No default identity events returned. Logging coverage is limited.')
 
-def history():
+OLD_BUILD='cbe7c95b-32b2-4764-b6de-90b2256469a2'
+OLD_TIME=datetime(2026,12,25,7,2,49,tzinfo=timezone.utc)
+DENIED_TIME=datetime(2026,12,25,6,55,30,tzinfo=timezone.utc)
+
+def instant(value):
+    t=datetime.fromisoformat(value.replace('Z','+00:00'))
+    require(t.tzinfo is not None,'Timestamp missing zone')
+    return t.astimezone(timezone.utc)
+
+def old_image(uri):
+    repo=R+'-docker.pkg.dev/'+P+'/cloud-run-source-deploy/'+c.SVC
+    return re.fullmatch(re.escape(repo)+r'(?::[\w.-]+)?(?:@sha256:[0-9a-f]{64})?',uri) is not None
+
+def original_build():
+    b=c.cloud('builds','describe',OLD_BUILD,c.REGION_ARG)
+    require(b['projectId']==P and b['id']==OLD_BUILD and b['status']=='SUCCESS' and
+            b['serviceAccount'].split('/')[-1]==c.DEFAULT and
+            abs((instant(b['createTime'])-OLD_TIME).total_seconds())<2,
+            'Unexpected historical build identity or creation time')
+    images=set(b.get('images',[]))
+    images.update(x['name'] for x in b.get('results',{}).get('images',[]) if x.get('name'))
+    src=b.get('sourceProvenance',{}).get('resolvedStorageSource') or b.get('source',{}).get('storageSource',{})
+    named=src.get('bucket')==previous.ORIGINAL and src.get('object','').startswith('services/'+c.SVC+'/')
+    print('020D archive path match',named,'| image references',len(images),'| all expected',all(old_image(x) for x in images))
+    require(all(old_image(x) for x in images) and (images or named),
+            'Historical build lacks a verified 020D source or image')
+    return b
+
+def check_submissions(entries,owner):
+    require(owner and owner.startswith('user:'),'Owner identity unavailable')
+    require(1<=len(entries)<=2,'Review number of SubmitBuild events')
+    b=original_build()
+    successful=denied=0
+    for event,locations,targets in entries:
+        a=event['protoPayload']
+        request=a.get('request',{})
+        response=a.get('response',{})
+        when=instant(event['timestamp'])
+        code=a.get('status',{}).get('code',0)
+        caller=a.get('authenticationInfo',{}).get('principalEmail','')
+        who=('user:'+caller==owner)
+        print('SubmitBuild UTC',when.strftime('%Y-%m-%d %H:%M:%S'),'code',code,
+              'owner match',who,'Singapore only',locations=={R},'service label present',bool(targets))
+        require(a['methodName']=='google.cloud.run.v2.Builds.SubmitBuild' and
+                locations=={R} and targets<={c.SVC} and who,'Unexpected submission method, location, target or caller')
+        path=a.get('resourceName','')+' '+request.get('parent','')
+        require(set(re.findall(r'projects/([^/ ]+)',path))<={P,N}
+                and set(re.findall(r'locations/([^/ ]+)',path))<={R},'Submission project or region drift')
+        require(not request.get('workerPool') and (not request.get('serviceAccount') or
+                request['serviceAccount'].split('/')[-1]==c.DEFAULT),'Unexpected build account or pool')
+        uri=request.get('imageUri')
+        source=request.get('storageSource') or {}
+        require(not uri or old_image(uri),'Unexpected submission image')
+        if source:
+            require(source.get('bucket')==previous.ORIGINAL and
+                    source.get('object','').startswith('services/'+c.SVC+'/'),'Unexpected submission source')
+        metadata=response.get('buildOperation',{}).get('metadata',{}).get('build',{})
+        ids={x for x in [metadata.get('id'),response.get('buildId')] if x}
+        ids.update(re.findall(r'/builds/([0-9a-f-]{36})(?:/|$)',a.get('resourceName','')))
+        require(ids<={OLD_BUILD},'Different build ID in response')
+        if code==7:
+            # Earlier failure while reading the original 020D source. Never count as success.
+            require(not ids and abs((when-DENIED_TIME).total_seconds())<=120,
+                    'Unexpected denied submission')
+            denied+=1
+        else:
+            require(code==0 and abs((when-instant(b['createTime'])).total_seconds())<=60,
+                    'Unmatched submission time or result')
+            if source:
+                seen=b.get('source',{}).get('storageSource',{})
+                if seen.get('bucket')==previous.ORIGINAL:
+                    require(source['object']==seen.get('object'),'Different 020D source object')
+            successful+=1
+    require(successful==1 and denied<=1,'Expected one correlated successful 020D submission')
+    print('PASS historical 020D submission correlated. Prior permission denials',denied)
+
+
+def history(owner):
     # Never infer vacancy from an HTTP denial. Cross-check project-wide admin events.
     started=c.cloud('projects','describe',P)['createTime']
     age=datetime.now(timezone.utc)-datetime.fromisoformat(started.replace('Z','+00:00'))
@@ -137,6 +214,7 @@ def history():
         events.extend(batch)
         t = u
     require(isinstance(events,list) and len(events)<301,'Admin Activity coverage incomplete')
+    submissions=[]
     confirmed=False
     other=set()
     for e in events:
@@ -160,6 +238,9 @@ def history():
         targets=set(re.findall(r'/services/([^/]+)',name))
         if labels.get('service_name'):
             targets.add(labels['service_name'])
+        if method=='SubmitBuild':
+            submissions.append((e,locations,targets))
+            continue
         known=targets=={c.SVC}
         if method not in ('CreateService','ReplaceService','UpdateService','SetIamPolicy') or not known or locations!={R}:
             other.add('Run '+label+' expected service='+str(known)+' Singapore only='+str(locations=={R}))
@@ -167,6 +248,7 @@ def history():
             confirmed=True
     print('Project age in days',age.days,'| Admin events checked',len(events),'| known Singapore creation',confirmed)
     for label in sorted(other): print('REVIEW activity',label)
+    check_submissions(submissions,owner)
     require(confirmed and not other,'Review project-wide workload history before any IAM change')
 
 def regional_error(status,data,region,kind):
@@ -219,7 +301,7 @@ def evaluate(result):
                     require(account==c.SA,'Builder mismatch')
                 else:
                     require(account==c.DEFAULT and x['status']=='SUCCESS' and
-                        x['id']=='cbe7c95b-32b2-4764-b6de-90b2256469a2','Additional build dependency')
+                        x['id']==OLD_BUILD,'Additional build dependency')
                 known.add(x['id'])
         else:
             require(not items,'Review '+kind+' in '+reg)
@@ -280,7 +362,7 @@ def apply(p):
 def main():
     os.umask(0o077)
     require(sys.argv[1:] in ([],['audit'],['apply']),'Use audit or apply')
-    print('020F.3 v3',P,'| No deployment, infrastructure creation or delivery.',flush=True)
+    print('020F.3 v4',P,'| No deployment, infrastructure creation or delivery.',flush=True)
     hold.clear()
     p,owner=c.guard()
     present=direct(p)
@@ -291,7 +373,7 @@ def main():
     check('enabled service screen',services)
     check('available audit sample',logs)
     check('regional inventory screen',inventory)
-    check('independent project Admin Activity screen',history)
+    check('independent project Admin Activity screen',lambda:history(owner))
     print('Delivery remains on hold. No verified dedicated outbound route. Website delivery remains disabled.')
     if hold:
         print('HOLD. No IAM write. Review:',', '.join(hold))
@@ -310,4 +392,4 @@ if __name__=='__main__':
         sys.exit(main())
     except (Exception,KeyboardInterrupt) as e:
         print('STOP',str(e) if isinstance(e,c.Stop) else type(e).__name__)
-        sys.exit('Verify state with python3 ~/mbd-020f3-v3.zip audit. No automatic retry.')
+        sys.exit('Verify state with python3 ~/mbd-020f3-v4.zip audit. No automatic retry.')

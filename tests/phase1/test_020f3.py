@@ -103,9 +103,10 @@ class Gate(unittest.TestCase):
                                  methodName='google.cloud.run.v1.Services.CreateService'),
                resource=dict(labels=dict(location=self.c.REGION)))
         records=change(e) if change else [e]
+        records=records+[self.submission()]
         started=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=days)
-        self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records,[],[]])
-        m['history']()
+        self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records,[],[],self.build_record()])
+        m['history']('user:test')
 
     def test_positive_history(self):
         self.history()
@@ -132,7 +133,7 @@ class Gate(unittest.TestCase):
 
     def test_contiguous_history(self):
         self.history()
-        queries=[call.args[2] for call in self.c.cloud.call_args_list[1:]]
+        queries=[call.args[2] for call in self.c.cloud.call_args_list if call.args[0]=='logging']
         self.assertEqual(len(queries),3)
         for left,right in zip(queries,queries[1:]):
             self.assertEqual(left.split('timestamp < ')[1],right.split('timestamp >= ')[1].split(' AND')[0])
@@ -142,7 +143,53 @@ class Gate(unittest.TestCase):
         start=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=10)
         self.c.cloud=Mock(side_effect=[dict(createTime=start.isoformat()),self.c.Stop('TimeoutExpired'),self.c.Stop('TimeoutExpired')])
         with self.assertRaisesRegex(self.c.Stop,'TimeoutExpired'):
-            m['history']()
+            m['history']('user:test')
         first,retry=[x.args[2] for x in self.c.cloud.call_args_list[1:]]
         self.assertEqual(first.split('timestamp <')[0],retry.split('timestamp <')[0])
         self.assertLess(retry,first)
+
+    def build_record(self):
+        m=self.m
+        return dict(id=m['OLD_BUILD'],projectId=m['P'],createTime=m['OLD_TIME'].isoformat(),
+                    serviceAccount='projects/p/serviceAccounts/'+self.c.DEFAULT,status='SUCCESS',
+                    images=[m['R']+'-docker.pkg.dev/'+m['P']+'/cloud-run-source-deploy/'+self.c.SVC+':latest'])
+
+    def submission(self,denied=False):
+        m=self.m
+        return dict(logName='projects/'+m['P']+'/logs/cloudaudit.googleapis.com%2Factivity',
+                    timestamp=m['DENIED_TIME' if denied else 'OLD_TIME'].isoformat(),
+                    protoPayload=dict(serviceName='run.googleapis.com',
+                        resourceName='projects/'+m['P']+'/locations/'+m['R'],
+                        methodName='google.cloud.run.v2.Builds.SubmitBuild',
+                        authenticationInfo=dict(principalEmail='test'),status=dict(code=7 if denied else 0)))
+
+    def test_no_label_and_previous_denial(self):
+        self.history(lambda e:[e,self.submission(True)])
+
+    def test_unmatched_submission(self):
+        m=self.m
+        for key,value in [('request',{'imageUri':'other'}),('status',{'code':7}),
+                          ('response',{'buildId':'wrong'}),('authenticationInfo',{'principalEmail':'other'}),
+                          ('request',{'parent':'projects/other/locations/'+m['R']}),
+                          ('request',{'serviceAccount':self.c.SA}),('methodName','unrelated.SubmitBuild')]:
+            e=self.submission()
+            e['protoPayload'][key]=value
+            self.c.cloud=Mock(return_value=self.build_record())
+            with self.assertRaises(self.c.Stop):
+                m['check_submissions']([(e,{m['R']},set())],'user:test')
+
+    def test_missing_duplicate_or_wrong_region(self):
+        m=self.m
+        event=(self.submission(),{m['R']},set())
+        for items in [[],[event,event],[(self.submission(),{'me-central2'},set())],
+                      [(self.submission(True),{m['R']},set())],[(self.submission(),{m['R']},{'other'})]]:
+            self.c.cloud=Mock(return_value=self.build_record())
+            with self.assertRaises(self.c.Stop):
+                m['check_submissions'](items,'user:test')
+
+    def test_wrong_historical_build(self):
+        for field,value in [('status','FAILURE'),('images',['foreign']),('id','unknown'),
+                            ('serviceAccount',self.c.SA),('createTime',self.m['DENIED_TIME'].isoformat())]:
+            self.c.cloud=Mock(return_value={**self.build_record(),field:value})
+            with self.assertRaises(self.c.Stop):
+                self.m['original_build']()

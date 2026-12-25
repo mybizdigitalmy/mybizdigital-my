@@ -4,7 +4,7 @@
 
 ## Operator
 
-Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v3.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v3.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v3.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
+Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v4.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v4.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v4.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
 
 The package validates the staging ID and number, owner, dedicated builder, exact 020F.2 build and Docker steps, private revision, runtime role and direct secret policies. Previous evidence covers the immutable build's source archive. No new build or source upload occurs. The checks use a short-lived gcloud credential in memory for HTTPS GET requests to run.googleapis.com and cloudbuild.googleapis.com. No authentication values, secret payloads or raw logs are printed. No new APIs are requested.
 
@@ -33,3 +33,11 @@ v2 requires an independent Admin Activity check for these six services and Cloud
 ## v3 query timeout repair
 
 The operator's v2 run passed the direct and regional screens but hit the local 100-second timeout on the 399-day Admin Activity query. No IAM write occurred. The new query runs from the staging project's creation time rounded down to the second until a fixed UTC cutoff. Adjacent seven-day UTC intervals include their start and exclude their end. A timeout repeats only the unfinished read in one-day intervals. A second timeout, incomplete evidence or a cumulative total of 301 or more records blocks the write. The original project-age guard and positive Singapore creation requirement remain. The one-paste recovery command for the verified v2 ZIP applies equivalent batching in memory and leaves the local ZIP intact. No write is retried.
+
+## v4 historical Cloud Run build review
+
+The live v2 operator run with bounded queries reviewed five admin events over 54 days and identified the original Singapore service creation. It held the IAM change because SubmitBuild lacked a service target. [Google's Cloud Run audit reference](https://docs.cloud.google.com/run/docs/audit-logging) classifies google.cloud.run.v2.Builds.SubmitBuild as a cloudbuild.builds.create operation. The regional build inventory remains mandatory.
+
+v4 handles that method separately. It reads the known successful 020D build from Singapore and checks its ID, project, time, default identity and image or source. It requires one successful submission from the staging owner in Singapore within 60 seconds of that build. It permits at most one earlier permission denial within two minutes of the recorded 020D upload at 06:55:30 UTC on December 25. It rejects conflicting targets, unexpected actors, regions, outcomes, and explicit incompatible build references. Where logs omit the build ID this is historical correlation using time, actor, project, location and inventory. Direct Dammam inventory remains unavailable. Other IAM gates and release restrictions are unchanged.
+
+Run once during an idle period. Do not run simultaneous deployments. The default account may lose abilities used by future implicit builds. Explicitly select the dedicated builder for future source builds. Only the operator's post-write output can establish whether the grant was removed.
