@@ -2,13 +2,15 @@
 No secret files, automatic sends, retries, deployments or list modifications.
 """
 from datetime import datetime, timezone
-import getpass
+import os
+import select
+import termios
+import tty
 import http.client
 import json
 import re
 import subprocess
 import sys
-import warnings
 from urllib.parse import quote
 
 PROJECT = "mybizdigital-staging"
@@ -27,6 +29,42 @@ LIST = CONTACTS + "lists/4"
 def check(condition, explanation):
     if not condition:
         raise SystemExit("STOP: " + explanation)
+
+def masked(prompt, limit):
+    """Show progress without echoing the value. Fail closed outside a terminal."""
+    fd=sys.stdin.fileno()
+    old=termios.tcgetattr(fd)
+    value=bytearray()
+    try:
+        tty.setcbreak(fd)
+        def redraw():
+            count=len(value)
+            print(f"\r{prompt} [{'•'*min(count,8)}] {count} chars            ",end="",flush=True)
+        redraw()
+        while True:
+            ch=os.read(fd,1)
+            if not ch or ch in (b"\x04",b"\x03"):
+                raise KeyboardInterrupt
+            if ch in (b"\r",b"\n"):
+                if value:
+                    return value.decode("ascii")
+                print("\nNo input received. Type or paste again.")
+            elif ch in (b"\x08",b"\x7f"):
+                del value[-1:]
+            elif ch==b"\x15":
+                value.clear()
+            elif 32 <= ch[0] <= 126:
+                check(len(value)<limit,"Input too long. Cancelled before sending.")
+                value.extend(ch)
+                if len(value)>8 and len(value)%64 and select.select([fd],[],[],0)[0]:
+                    continue
+            else:
+                raise SystemExit("Unsupported input. Cancelled before sending.")
+            redraw()
+    finally:
+        termios.tcsetattr(fd,termios.TCSAFLUSH,old)
+        print(flush=True)
+
 
 def gcloud(*args):
     return subprocess.check_output(["gcloud", *args, "--quiet", "--project="+PROJECT,
@@ -119,7 +157,6 @@ def confirm(headers,mail):
 
 def run():
     check(sys.stdin.isatty(),"Use an interactive Cloud Shell terminal")
-    warnings.simplefilter("error",getpass.GetPassWarning)
     mode=input("CHECK for membership only, TEST for one real DOI request, Enter to exit: ").strip()
     if mode not in ("TEST","CHECK"):
         return
@@ -133,7 +170,7 @@ def run():
     check(len(mail)<=254 and re.fullmatch(r"[A-Za-z0-9_+%'.-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,63}",mail),
           "Invalid recipient format")
     if mode=="TEST":
-        check(getpass.getpass("Retype the authorised test email (hidden): ").strip()==mail,
+        check(masked("Test email",254).strip()==mail,
               "Recipient mismatch")
     headers={"api-key":secret("BREVO_KEY")}
     code,data=request(BREVO,LIST,headers)
@@ -147,7 +184,7 @@ def run():
     print("PASS: Brevo read access, staging list empty and recipient absent.")
     check(input("Type SEND ONCE to consent to one test confirmation for list 4: ")=="SEND ONCE",
           "Cancelled")
-    proof=getpass.getpass("Paste a fresh staging Turnstile proof (hidden): ")
+    proof=masked("Turnstile proof",2048)
     check(bool(re.fullmatch(r"[!-~]{1,2048}",proof)), "Invalid proof")
     code,data=request(HOST,"/verify",{**identity,"Origin":ORIGIN,"X-Turnstile-Token":proof})
     check((code,data)==(200,{"status":"proof-verified","delivery":False}),

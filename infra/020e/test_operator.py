@@ -43,7 +43,7 @@ class Test(unittest.TestCase):
              patch.object(m,'gcloud',side_effect=lambda *args:m.json.dumps(service) if args[0]=='run' else 'fixture'), \
              patch.object(m.subprocess,'check_output',return_value=m.PROJECT), \
              patch.object(m,'secret',side_effect=lambda k:self.mail if k=='RECIPIENT' else 'test-key'), \
-             patch.object(m.getpass,'getpass',side_effect=[address or self.mail,'proof-fixture']), \
+             patch.object(m,'masked',side_effect=[address or self.mail,'proof-fixture']), \
              patch('builtins.input',side_effect=[mode,consent,'']),contextlib.redirect_stdout(out):
             m.run()
         for hidden in (self.mail,'test-key','proof-fixture'):self.assertNotIn(hidden,out.getvalue())
