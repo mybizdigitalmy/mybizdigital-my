@@ -21,6 +21,7 @@ class Validation(unittest.TestCase):
         self.b=None
         self.mismatch=False
         self.public=False
+        self.prior_status='FAILURE'
 
     def copy(self,*args):
         self.assertEqual(args[:3],('storage','cp','--if-generation-match=0'))
@@ -53,7 +54,25 @@ class Validation(unittest.TestCase):
                 source=dict(storageSource=dict(bucket=m['BUCKET'],object=args[2].split('/',3)[3])))
             return dict(id=self.bid)
         self.assertEqual(args[:2],('builds','describe'))
+        if args[2]==m['PRIOR_ID']:
+            return dict(id=m['PRIOR_ID'],projectId=m['PROJECT'],status=self.prior_status,
+                        tags=['mbd-020f2-d0044105'])
         return self.b
+
+    def test_requires_failed_prior_build(self):
+        self.prior_status='SUCCESS'
+        with self.assertRaises(self.m['Stop']):
+            self.execute()
+        self.assertEqual(self.submits,0)
+
+    def test_original_marker_preserved(self):
+        old=self.root/'.mbd-020f2-d0044105.submitted'
+        old.write_text('original')
+        self.m['STAMP']=self.root/('.'+self.m['TAG']+'.submitted')
+        self.execute()
+        self.execute('check')
+        self.assertEqual(old.read_text(),'original')
+        self.assertEqual(self.submits,1)
 
     def execute(self,*args):
         with patch.object(sys,'argv',[self.archive,*args]),redirect_stdout(StringIO()) as out:

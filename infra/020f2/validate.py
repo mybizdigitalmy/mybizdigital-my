@@ -4,7 +4,8 @@ from pathlib import Path
 from checks import (guard,validate_sa,find_sa,preflight,inventory,require,Stop,
                     grants,MEMBER,OLD,SA,PROJECT,NUMBER,REGION,REGION_ARG,cloud,cli)
 
-TAG='mbd-020f2-d0044105'
+PRIOR_ID='aa9527a5-1236-4f05-b4a5-8257805a7212'
+TAG='mbd-020f2-v2-8c6aa045'
 BUCKET='run-sources-'+PROJECT+'-'+REGION
 PREFIX='services/mbd-newsletter-020f/'+TAG+'-'
 IMAGE='mbd-validation:020f2'
@@ -111,6 +112,11 @@ def main():
             bid=history[0]['id']
         else:
             require(len(sys.argv)==1 and not STAMP.exists(),'No matching build visible. Review before retry.')
+            prior=cloud('builds','describe',PRIOR_ID,REGION_ARG)
+            require(prior['id']==PRIOR_ID and prior['projectId']==PROJECT and
+                    prior['status']=='FAILURE' and 'mbd-020f2-d0044105' in prior['tags'],
+                    'Expected previous staging failure missing. No new build.')
+            print('PASS previous failure verified. Original record preserved.')
             print('One staging build, source storage and logging may incur usage charges.')
             bid=submit(directory,config)
         require(re.fullmatch('[a-f0-9-]{36}',bid or ''),'Build ID unavailable. Use check only.')
@@ -131,4 +137,4 @@ if __name__=='__main__':
         main()
     except (Exception,KeyboardInterrupt) as exc:
         print('STOP',str(exc) if isinstance(exc,Stop) else type(exc).__name__)
-        sys.exit('Review staging. For status only use python3 ~/mbd-020f2.zip check')
+        sys.exit('Review staging. For status only use python3 ~/mbd-020f2-v2.zip check')
