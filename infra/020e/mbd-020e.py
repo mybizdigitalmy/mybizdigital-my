@@ -1,4 +1,4 @@
-"""Operator-only staging test. Run with python3 ~/mbd-020e.py in Cloud Shell.
+"""Operator-only staging test. Run with python3 ~/mbd-020e-v2.zip in Cloud Shell.
 No secret files, automatic sends, retries, deployments or list modifications.
 """
 from datetime import datetime, timezone
@@ -71,8 +71,10 @@ def gcloud(*args):
         "--verbosity=error"], stderr=subprocess.DEVNULL, timeout=60).decode().strip()
 
 def secret(name):
+    check(name in ("BREVO_KEY","RECIPIENT"),"Unexpected secret")
+    version="2" if name=="RECIPIENT" else "1"
     # gcloud outputs raw version bytes to stdout. Never print or log.
-    v = subprocess.check_output(["gcloud","secrets","versions","access","1",
+    v = subprocess.check_output(["gcloud","secrets","versions","access",version,
         "--secret=MBD_STAGING_"+name,"--project="+PROJECT,"--quiet","--verbosity=error"],
         stderr=subprocess.DEVNULL, timeout=60).decode()
     check(v and v==v.strip() and v.isascii() and v.isprintable(),"Invalid secret format for "+name)
@@ -166,12 +168,24 @@ def run():
         identity=preflight()
     else:
         check(exists,"No prior reservation found.")
-    mail=secret("RECIPIENT")
+    setup=False
+    if mode=="TEST":
+        versions=json.loads(gcloud("secrets","versions","list","MBD_STAGING_RECIPIENT",
+                                   "--format=json","--limit=1"))
+        check(versions and versions[0]["state"]=="ENABLED","Check recipient version status")
+        current=versions[0]["name"].split("/")[-1]
+        check(current in ("1","2"),"Unexpected version. No changes made.")
+        setup=current=="1"
+    if setup:
+        print("Use a different inbox you control that has never been a Brevo contact.")
+        mail=masked("New test email",254).strip()
+        check(masked("Confirm email",254).strip()==mail,"Entries do not match")
+    else:
+        mail=secret("RECIPIENT")
+        if mode=="TEST":
+            check(masked("Version 2 email",254).strip()==mail,"Recipient mismatch")
     check(len(mail)<=254 and re.fullmatch(r"[A-Za-z0-9_+%'.-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,63}",mail),
           "Invalid recipient format")
-    if mode=="TEST":
-        check(masked("Test email",254).strip()==mail,
-              "Recipient mismatch")
     headers={"api-key":secret("BREVO_KEY")}
     code,data=request(BREVO,LIST,headers)
     check(code==200 and data.get("id")==4 and data.get("name")=="MyBizDigital Staging DOI"
@@ -182,6 +196,15 @@ def run():
           "Staging list not empty or could not verify counts")
     check(lookup(headers,mail) is None,"Contact exists. Do not change subscriptions or suppression.")
     print("PASS: Brevo read access, staging list empty and recipient absent.")
+    if setup:
+        check(input("Type SAVE to add this address as staging recipient version 2: ")=="SAVE","Cancelled")
+        check(not receipt()[0],"Already reserved")
+        result=subprocess.run(["gcloud","secrets","versions","add","MBD_STAGING_RECIPIENT",
+            "--data-file=-","--project="+PROJECT,"--quiet","--format=json","--verbosity=error"],
+            input=mail.encode("ascii"),capture_output=True,timeout=60)
+        check(result.returncode==0
+              and secret("RECIPIENT")==mail, "Check recipient version in Secret Manager before proceeding")
+        print("PASS: recipient version 2 confirmed.")
     check(input("Type SEND ONCE to consent to one test confirmation for list 4: ")=="SEND ONCE",
           "Cancelled")
     proof=masked("Turnstile proof",2048)
