@@ -1,0 +1,173 @@
+"""Operator-only staging test. Run with python3 ~/mbd-020e.py in Cloud Shell.
+No secret files, automatic sends, retries, deployments or list modifications.
+"""
+from datetime import datetime, timezone
+import getpass
+import http.client
+import json
+import re
+import subprocess
+import sys
+import warnings
+from urllib.parse import quote
+
+PROJECT = "mybizdigital-staging"
+REGION = "asia-southeast1"
+SERVICE = "mbd-newsletter-020d"
+REVISION = SERVICE + "-00001-p9b"
+HOST = SERVICE + "-421680894014.asia-southeast1.run.app"
+ORIGIN = "https://mybizdigital-staging.web.app"
+BREVO = "api.brevo.com"
+DB = "firestore.googleapis.com"
+DOCS = f"/v1/projects/{PROJECT}/databases/(default)/documents/mbdOperatorTests"
+ONCE = "phase1-020e-v1"
+CONTACTS = "/v3/contacts/"
+LIST = CONTACTS + "lists/4"
+
+def check(condition, explanation):
+    if not condition:
+        raise SystemExit("STOP: " + explanation)
+
+def gcloud(*args):
+    return subprocess.check_output(["gcloud", *args, "--quiet", "--project="+PROJECT,
+        "--verbosity=error"], stderr=subprocess.DEVNULL, timeout=60).decode().strip()
+
+def secret(name):
+    # gcloud outputs raw version bytes to stdout. Never print or log.
+    v = subprocess.check_output(["gcloud","secrets","versions","access","1",
+        "--secret=MBD_STAGING_"+name,"--project="+PROJECT,"--quiet","--verbosity=error"],
+        stderr=subprocess.DEVNULL, timeout=60).decode()
+    check(v and v==v.strip() and v.isascii() and v.isprintable(),"Invalid secret format for "+name)
+    return v
+
+def request(host, path, headers, payload=None):
+    check(host in (HOST, BREVO, DB), "Invalid host")
+    body = None if payload is None else json.dumps(payload).encode()
+    if host == HOST:
+        body = b""
+    elif host == BREVO and body is not None:
+        check(path==CONTACTS+"doubleOptinConfirmation" and payload["includeListIds"]==[4]
+              and payload["templateId"]==5,"Invalid DOI destination")
+    conn = http.client.HTTPSConnection(host,timeout=22)
+    try:
+        conn.request("GET" if body is None else "POST",path,body,
+                     {"Content-Type":"application/json","Accept":"application/json",**headers})
+        res = conn.getresponse()
+        raw = res.read(262144)
+        if res.status==201 or not raw:
+            return res.status, {}
+        try:
+            data=json.loads(raw)
+        except ValueError:
+            data={}
+        return res.status, data if isinstance(data,dict) else {}
+    finally:
+        conn.close()
+
+def auth(token):
+    return {"Authorization":"Bearer "+token}
+
+def preflight():
+    active=subprocess.check_output(["gcloud","config","get-value","project"],
+                                   stderr=subprocess.DEVNULL,text=True).strip()
+    check(active==PROJECT, "Select mybizdigital-staging first")
+    s=json.loads(gcloud("run","services","describe",SERVICE,"--region="+REGION,"--format=json"))
+    status=s["status"]
+    check(status["latestReadyRevisionName"]==status["latestCreatedRevisionName"]==REVISION
+          and all(t.get("revisionName")==REVISION for t in status["traffic"] if t.get("percent"))
+          and any(t.get("percent")==100 for t in status["traffic"]), "Unexpected revision or traffic")
+    check(s["metadata"].get("annotations",{}).get("run.googleapis.com/invoker-iam-disabled","false")=="false",
+          "IAM check disabled")
+    check(request(HOST,"/api/newsletter",{})[0] in (401,403), "Unexpected anonymous access")
+    identity=auth(gcloud("auth","print-identity-token"))
+    check(request(HOST,"/api/newsletter",identity)==(404,{"status":"unavailable","delivery":False}),
+          "Private service or caller mismatch")
+    print("PASS: expected private revision. Website email route remains unavailable.")
+    return identity
+
+def receipt():
+    access=auth(gcloud("auth","print-access-token"))
+    code,doc=request(DB,DOCS+"/"+ONCE,access)
+    check(code==200 or (code==404 and doc.get("error",{}).get("status")=="NOT_FOUND"),
+          "Could not verify one-time record. HTTP "+str(code))
+    return code==200,access
+
+def reserve(access):
+    path=DOCS+"?documentId="+ONCE
+    status,_=request(DB,path,access,{"fields":{"phase":{"stringValue":"020E"},
+                    "list":{"integerValue":"4"},"template":{"integerValue":"5"},
+                    "testConsentAt":{"timestampValue":datetime.now(timezone.utc).isoformat()},
+                    "state":{"stringValue":"reserved"}}})
+    check(status==200,"Reservation refused or already used. No retry. HTTP "+str(status))
+
+def lookup(headers,mail):
+    code,data=request(BREVO,CONTACTS+quote(mail,safe="")+"?identifierType=email_id",headers)
+    if code==404 and data.get("code")=="document_not_found":
+        return None
+    check(code==200 and str(data.get("email","")).casefold()==mail.casefold(),
+          "Contact check inconclusive. HTTP "+str(code))
+    return data
+
+def confirm(headers,mail):
+    entry=lookup(headers,mail)
+    if entry is None:
+        print("PENDING: no confirmed contact found. Use CHECK later. Do not resend.")
+        return
+    check(entry.get("emailBlacklisted") is False and entry.get("listIds")==[4],
+          "List membership or suppression needs review. Do not resend.")
+    print("PASS: exact recipient in list 4 only, email not blocklisted. No email sent by CHECK.")
+
+def run():
+    check(sys.stdin.isatty(),"Use an interactive Cloud Shell terminal")
+    warnings.simplefilter("error",getpass.GetPassWarning)
+    mode=input("CHECK for membership only, TEST for one real DOI request, Enter to exit: ").strip()
+    if mode not in ("TEST","CHECK"):
+        return
+    exists,_=receipt()
+    if mode=="TEST":
+        check(not exists,"Test already reserved. Run CHECK only.")
+        identity=preflight()
+    else:
+        check(exists,"No prior reservation found.")
+    mail=secret("RECIPIENT")
+    check(len(mail)<=254 and re.fullmatch(r"[A-Za-z0-9_+%'.-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,63}",mail),
+          "Invalid recipient format")
+    if mode=="TEST":
+        check(getpass.getpass("Retype the authorised test email (hidden): ").strip()==mail,
+              "Recipient mismatch")
+    headers={"api-key":secret("BREVO_KEY")}
+    code,data=request(BREVO,LIST,headers)
+    check(code==200 and data.get("id")==4 and data.get("name")=="MyBizDigital Staging DOI"
+          and data.get("folderId")==1,"Check staging key and list. HTTP "+str(code))
+    if mode=="CHECK":
+        return confirm(headers,mail)
+    check(data.get("uniqueSubscribers")==0 and data.get("totalBlacklisted")==0,
+          "Staging list not empty or could not verify counts")
+    check(lookup(headers,mail) is None,"Contact exists. Do not change subscriptions or suppression.")
+    print("PASS: Brevo read access, staging list empty and recipient absent.")
+    check(input("Type SEND ONCE to consent to one test confirmation for list 4: ")=="SEND ONCE",
+          "Cancelled")
+    proof=getpass.getpass("Paste a fresh staging Turnstile proof (hidden): ")
+    check(bool(re.fullmatch(r"[!-~]{1,2048}",proof)), "Invalid proof")
+    code,data=request(HOST,"/verify",{**identity,"Origin":ORIGIN,"X-Turnstile-Token":proof})
+    check((code,data)==(200,{"status":"proof-verified","delivery":False}),
+          "Turnstile proof failed before send. HTTP "+str(code))
+    print("PASS: live staging Turnstile verification.")
+    exists,access=receipt()
+    check(not exists,"Already reserved")
+    check(lookup(headers,mail) is None,"Recipient is no longer new")
+    reserve(access)
+    print("One-time request reserved. From here use CHECK only, even on timeout.",flush=True)
+    code,_=request(BREVO,CONTACTS+"doubleOptinConfirmation",headers,{
+        "email":mail,"includeListIds":[4],"templateId":5,
+        "redirectionUrl":ORIGIN+"/#mbd-footer-newsletter-title"})
+    check(code==201,"Brevo returned HTTP "+str(code)+". Do not retry. Review delivery logs.")
+    print("Brevo accepted the request. Confirm in the test inbox. Delivery is not yet verified.")
+    if input("After confirming, type CHECK or press Enter to exit: ").strip()=="CHECK":
+        confirm(headers,mail)
+
+if __name__=="__main__":
+    try:
+        run()
+    except (Exception, KeyboardInterrupt):
+        sys.exit("Stopped. If reservation started, use CHECK only. Never share credentials or proofs.")

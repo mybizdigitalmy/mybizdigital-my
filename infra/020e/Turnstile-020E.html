@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyBizDigital • Private staging check</title>
+<style>
+body{margin:0;background:#eff4f6;color:#162638;font:17px/1.6 system-ui}
+main{max-width:660px;margin:6vh auto;background:white;padding:clamp(20px,5vw,55px);border:1px solid #d9e2e8;border-radius:18px}
+b, a{color:#005e61}h1{line-height:1.15;letter-spacing:-1.3px}li{padding:8px}small{letter-spacing:2px;color:#00656b;font-weight:700}
+#tool{display:inline-block;background:#00656b;color:white;font-weight:700;padding:10px 20px;border-radius:10px;text-decoration:none;margin:12px 0;cursor:grab}
+p{padding:14px 18px;background:#ecf6f5;border-radius:9px}code{font-size:15px}
+</style>
+<main><small>MYBIZDIGITAL &nbsp; / &nbsp; 020E</small><h1>Verify your staging browser</h1>
+<ol><li>In desktop Chrome, show the bookmarks bar with <b>Ctrl + Shift + B</b> if hidden. Drag this button onto the bar once.<br>
+<a id="tool" draggable="true">MBD staging check</a></li>
+<li>Run the test in Google Cloud Shell. Wait for the hidden Turnstile proof prompt.</li>
+<li>Open <a href="https://mybizdigital-staging.web.app/" rel="noopener" target="_blank">MyBizDigital staging</a> and click the saved bookmark there. Complete the Cloudflare check if asked.</li>
+<li>Click <b>Copy proof</b> and paste it directly into the waiting Cloud Shell prompt within five minutes. Press Enter. Remove the bookmark afterwards.</li></ol>
+<p>This tool works only on the staging hostname. It loads Cloudflare Turnstile in the current tab. It cannot send email. Keep the proof private. Never enter a password, API key, or email address in the widget.</p>
+</main>
+<script>
+function checkStaging(){
+  if(location.origin!=='https://mybizdigital-staging.web.app'||window!==window.top){
+    alert('Open the MyBizDigital staging tab first.');return;
+  }
+  if(document.getElementById('mbd020e'))return;
+  const box=document.createElement('dialog'),label=document.createElement('p'),slot=document.createElement('div'),
+    copy=document.createElement('button'),close=document.createElement('button');
+  box.id='mbd020e';
+  box.style.cssText='background:white;color:#11243b;padding:26px;border-radius:15px;border:none;font:16px system-ui;max-width:92vw';
+  label.textContent='Checking with Cloudflare…';
+  copy.disabled=true;copy.textContent='Copy proof';close.textContent='Close';
+  for(const button of [copy,close])button.style.cssText='padding:12px 18px;margin:12px 8px 0 0;background:#005e61;color:white;border:0;border-radius:8px;cursor:pointer';
+  box.append(label,slot,copy,close);document.body.append(box);box.showModal();
+  let proof,widget;
+  function clear(){proof=null;copy.disabled=true;label.textContent='Check expired or failed. Reload and try again.'}
+  close.onclick=()=>box.close();
+  box.onclose=()=>{proof=null;box.remove();if(widget!=null)window.turnstile.remove(widget)};
+  copy.onclick=async()=>{
+    if(!proof)return;
+    try{await navigator.clipboard.writeText(proof);proof=null;copy.disabled=true;
+      label.textContent='Copied. Paste only into the waiting Cloud Shell prompt.'}
+    catch{label.textContent='Allow clipboard access on staging and try Copy proof again.'}
+  };
+  function mount(){
+    if(!box.open)return;
+    widget=window.turnstile.render(slot,{sitekey:'0x4AAAAAAHAzKi8Xiw1_m8aq',action:'newsletter',
+      'response-field':false,callback:value=>{proof=value;copy.disabled=false;label.textContent='Ready. Copy this one-time proof.'},
+      'expired-callback':clear,'error-callback':clear});
+  }
+  if(window.turnstile){window.turnstile.ready(mount);return}
+  const sdk=document.createElement('script');
+  sdk.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  sdk.onerror=clear;sdk.onload=()=>window.turnstile.ready(mount);
+  document.head.append(sdk);
+}
+const tool=document.getElementById('tool');
+tool.href='javascript:'+encodeURIComponent('('+checkStaging.toString()+')()');
+tool.onclick=event=>{event.preventDefault();alert('Drag this button to the bookmarks bar. Use the bookmark on staging only.')};
+</script></html>
