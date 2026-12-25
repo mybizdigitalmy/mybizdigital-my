@@ -68,7 +68,7 @@ class Gate(unittest.TestCase):
         self.c.policy=Mock(return_value=self.p)
         self.c.guard=Mock(return_value=(self.p,'user:test'))
         self.c.preflight=Mock()
-        for name in ('build','context','services','logs','inventory','apply'):
+        for name in ('build','context','services','logs','inventory','history','apply'):
             self.m[name]=Mock()
         with patch.object(sys,'argv',['run','audit']):
             self.assertEqual(self.m['main'](),0)
@@ -80,3 +80,52 @@ class Gate(unittest.TestCase):
             self.m['inventory'].side_effect=None
             self.assertEqual(self.m['main'](),0)
             self.m['apply'].assert_called_once()
+
+    def test_policy_exception_is_specific(self):
+        m=self.m
+        def body(reason):
+            return json.dumps({'error':{'details':[{'@type':'type.googleapis.com/google.rpc.ErrorInfo',
+                                                    'reason':reason}]}})
+        data=body('LOCATION_POLICY_VIOLATED')
+        for kind in m['RUN_KINDS']:
+            with self.assertRaises(m['LocationDenied']):
+                m['regional_error'](403,data,'me-central2',kind)
+        for args in [(403,data,'asia-southeast1','jobs'),(403,data,'me-central2','builds'),
+                     (401,data,'me-central2','jobs'),(403,body('IAM_PERMISSION_DENIED'),'me-central2','jobs')]:
+            with self.assertRaises(self.c.Stop) as ex:
+                m['regional_error'](*args)
+            self.assertNotIsInstance(ex.exception,m['LocationDenied'])
+
+    def history(self,change=None,days=20):
+        m=self.m
+        e=dict(logName='projects/'+self.c.PROJECT+'/logs/cloudaudit.googleapis.com%2Factivity',
+               protoPayload=dict(serviceName='run.googleapis.com',resourceName='namespaces/p/services/'+self.c.SVC,
+                                 methodName='google.cloud.run.v1.Services.CreateService'),
+               resource=dict(labels=dict(location=self.c.REGION)))
+        records=change(e) if change else [e]
+        started=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=days)
+        self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records])
+        m['history']()
+
+    def test_positive_history(self):
+        self.history()
+
+    def test_bad_history(self):
+        for f in [lambda e:[],lambda e:[e]*301,lambda e:[e,dict(e,resource=dict(labels=dict(location='me-central2')))],
+                  lambda e:[e,dict(e,protoPayload=dict(e['protoPayload'],methodName='CreateWorkerPool'))],
+                  lambda e:[e,dict(e,protoPayload=dict(e['protoPayload'],serviceName='appengine.googleapis.com'))],
+                  lambda e:[dict(e,protoPayload=dict(e['protoPayload'],status=dict(code=7)))]]:
+            with self.assertRaises(self.c.Stop):
+                self.history(f)
+        with self.assertRaises(self.c.Stop):
+            self.history(days=396)
+
+    def test_history_failure_blocks_apply(self):
+        self.c.guard=Mock(return_value=(self.p,'user:test'))
+        self.c.preflight=Mock()
+        for name in ('build','context','services','logs','inventory','history','apply'):
+            self.m[name]=Mock()
+        self.m['history']=Mock(side_effect=self.c.Stop('Missing evidence'))
+        with patch.object(sys,'argv',['run','apply']):
+            self.assertEqual(self.m['main'](),2)
+        self.m['apply'].assert_not_called()

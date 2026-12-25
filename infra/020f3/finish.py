@@ -1,5 +1,6 @@
 """020F.3. Conditional removal of one staging Editor membership. No deployment."""
 import copy, concurrent.futures, http.client, json, os, re, sys, tempfile, time, zipfile
+from datetime import datetime, timezone, timedelta
 import checks as c
 import review as previous
 
@@ -26,6 +27,12 @@ mobilecrashreporting monitoring oauth2 oslogin policyanalyzer policysimulator
 pubsub recommender run runtimeconfig secretmanager securetoken servicemanagement
 serviceusage sql-component storage storage-api storage-component sts testing
 toolresults cloudbilling firebasevertexai""".split())
+EXTRA={'analyticshub','appengine','apptopology','bigquerydatatransfer','dataplex','telemetry'}
+RESTRICTED='me-central2'
+RUN_KINDS=('services','jobs','workerPools')
+class LocationDenied(c.Stop):
+    pass
+
 hold=[]
 def check(label,fn):
     try:
@@ -89,9 +96,11 @@ def services():
             for x in routers))
     else:
         print('Compute API absent. No local NAT path verified.')
-    other=active-{x+'.googleapis.com' for x in BASE}
+    other=active-{x+'.googleapis.com' for x in BASE|EXTRA}
     if other:
-        print('Review additional Google APIs',', '.join(sorted(x for x in other if x.endswith('.googleapis.com'))))
+        print('Review additional Google APIs')
+        for api in sorted(other):
+            if re.fullmatch('[a-z0-9.-]+[.]googleapis[.]com',api): print(api)
     require(not other,'Unreviewed API dependencies')
 
 def logs():
@@ -100,6 +109,56 @@ def logs():
         c.DEFAULT+'"','--freshness=90d','--limit=101')
     require(isinstance(events,list) and not events,'Observed use of default identity in available logs')
     print('No default identity events returned. Logging coverage is limited.')
+
+def history():
+    # Never infer vacancy from an HTTP denial. Cross-check project-wide admin events.
+    started=c.cloud('projects','describe',P)['createTime']
+    age=datetime.now(timezone.utc)-datetime.fromisoformat(started.replace('Z','+00:00'))
+    require(timedelta(0)<age<timedelta(days=395),'Project outside audit retention window')
+    names=sorted(x+'.googleapis.com' for x in EXTRA|{'run'})
+    expr='log_id("cloudaudit.googleapis.com/activity") AND protoPayload.serviceName=(' + ' OR '.join(
+        '"'+n+'"' for n in names)+')'
+    events=c.cloud('logging','read',expr,'--freshness=399d','--limit=301')
+    require(isinstance(events,list) and len(events)<301,'Admin Activity coverage incomplete')
+    confirmed=False
+    other=set()
+    for e in events:
+        payload=e['protoPayload']
+        service=payload['serviceName']
+        method=payload['methodName'].split('.')[-1]
+        require(service in names and method and e['logName']=='projects/'+P+'/logs/cloudaudit.googleapis.com%2Factivity',
+                'Unexpected Admin Activity record')
+        label=method if re.fullmatch('[a-zA-Z0-9_]{1,70}',method) else 'unknown'
+        if service!='run.googleapis.com':
+            # Even an enabled API with no deployed compute may have configured tasks.
+            # Review every admin event from the six additional services.
+            other.add(service.split('.')[0]+' '+label)
+            continue
+        labels=e.get('resource',{}).get('labels',{})
+        name=payload.get('resourceName','')
+        locations=set(payload.get('resourceLocation',{}).get('currentLocations',[]))
+        if labels.get('location'):
+            locations.add(labels['location'])
+        locations.update(re.findall(r'/locations/([^/]+)',name))
+        targets=set(re.findall(r'/services/([^/]+)',name))
+        if labels.get('service_name'):
+            targets.add(labels['service_name'])
+        known=targets=={c.SVC}
+        if method not in ('CreateService','ReplaceService','UpdateService','SetIamPolicy') or not known or locations!={R}:
+            other.add('Run '+label+' expected service='+str(known)+' Singapore only='+str(locations=={R}))
+        elif method=='CreateService' and not payload.get('status',{}).get('code'):
+            confirmed=True
+    print('Project age in days',age.days,'| Admin events checked',len(events),'| known Singapore creation',confirmed)
+    for label in sorted(other): print('REVIEW activity',label)
+    require(confirmed and not other,'Review project-wide workload history before any IAM change')
+
+def regional_error(status,data,region,kind):
+    if status==403 and region==RESTRICTED and kind in RUN_KINDS:
+        details=json.loads(data).get('error',{}).get('details',[])
+        reasons=[d.get('reason') for d in details if d.get('@type')=='type.googleapis.com/google.rpc.ErrorInfo']
+        if reasons==['LOCATION_POLICY_VIOLATED']:
+            raise LocationDenied('Location policy')
+    raise c.Stop('HTTP '+str(status))
 
 def rows(token,region,kind):
     require(re.fullmatch('[a-z0-9-]+',region),'Invalid location')
@@ -120,7 +179,8 @@ def rows(token,region,kind):
             if r.status in (429,500,502,503,504) and not attempt:
                 time.sleep(2)
                 continue
-            require(r.status==200,'HTTP '+str(r.status))
+            if r.status!=200:
+                regional_error(r.status,data,region,kind)
             body=json.loads(data)
             require(isinstance(body,dict) and not body.get('nextPageToken') and not body.get('unreachable')
                     and isinstance(body.get(kind,[]),list),'Incomplete inventory')
@@ -155,19 +215,23 @@ def evaluate(result):
 def inventory():
     regions={(r.get('locationId') or r['name'].split('/')[-1]) for r in c.cloud('run','regions','list')}
     require(R in regions and len(regions)>=30,'Run region discovery incomplete')
-    tasks=[(r,k) for r in sorted(regions) for k in ('services','jobs','workerPools')]
+    regions.add(RESTRICTED)
+    tasks=[(r,k) for r in sorted(regions) for k in RUN_KINDS]
     tasks.extend((r,k) for r in BUILD_REGIONS for k in ('triggers','builds'))
     print('Checking',len(regions),'Run and',len(BUILD_REGIONS),'Build locations. This can take several minutes.',flush=True)
     # Short-lived local credential, used only for fixed Google HTTPS GETs. Never written or printed.
     token=c.cli('auth','print-access-token','--project='+P)
     results={}
     errors={}
+    denied=set()
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures={pool.submit(rows,token,*t):t for t in tasks}
         for i,f in enumerate(concurrent.futures.as_completed(futures),1):
             task=futures[f]
             try:
                 results[task]=f.result()
+            except LocationDenied:
+                denied.add(task)
             except Exception as e:
                 msg=str(e) if isinstance(e,c.Stop) else type(e).__name__
                 errors.setdefault((task[1],msg),[]).append(task[0])
@@ -177,12 +241,16 @@ def inventory():
             for k in ('services','jobs','workerPools','triggers','builds')})
     for (kind,msg),locations in errors.items():
         print('Incomplete',kind,msg,len(locations),'regions',','.join(sorted(locations)[:4]))
-    require(not errors and len(results)==len(tasks),'Partial inventory')
+    if denied:
+        require(denied=={(RESTRICTED,k) for k in RUN_KINDS},'Inconsistent regional policy')
+        print('LIMIT Dammam denied by location policy. No direct visibility. Admin history required.')
+    require(not errors and len(results)+len(denied)==len(tasks),'Partial inventory')
     evaluate(results)
 
 def apply(p):
     q=change(p)
-    require(p!=q and c.policy()==p,'Policy changed or already absent')
+    latest=c.policy()
+    require(p!=q and latest['etag']==p['etag'] and c.normalized(latest)==c.normalized(p),'Policy changed or already absent')
     with tempfile.NamedTemporaryFile(mode='w',suffix='.json') as f:
         json.dump(q,f)
         f.flush()
@@ -195,7 +263,7 @@ def apply(p):
 def main():
     os.umask(0o077)
     require(sys.argv[1:] in ([],['audit'],['apply']),'Use audit or apply')
-    print('020F.3',P,'| No deployment, infrastructure creation or delivery.',flush=True)
+    print('020F.3 v2',P,'| No deployment, infrastructure creation or delivery.',flush=True)
     hold.clear()
     p,owner=c.guard()
     present=direct(p)
@@ -205,8 +273,9 @@ def main():
     check('private runtime and secrets policy',c.preflight)
     check('enabled service screen',services)
     check('available audit sample',logs)
-    check('regional dependencies',inventory)
-    print('Brevo HOLD. No verified dedicated outbound route. Website delivery remains disabled.')
+    check('regional inventory screen',inventory)
+    check('independent project Admin Activity screen',history)
+    print('Delivery remains on hold. No verified dedicated outbound route. Website delivery remains disabled.')
     if hold:
         print('HOLD. No IAM write. Review:',', '.join(hold))
         return 2
@@ -224,4 +293,4 @@ if __name__=='__main__':
         sys.exit(main())
     except (Exception,KeyboardInterrupt) as e:
         print('STOP',str(e) if isinstance(e,c.Stop) else type(e).__name__)
-        sys.exit('Verify state with python3 ~/mbd-020f3.zip audit. No automatic retry.')
+        sys.exit('Verify state with python3 ~/mbd-020f3-v2.zip audit. No automatic retry.')
