@@ -118,7 +118,24 @@ def history():
     names=sorted(x+'.googleapis.com' for x in EXTRA|{'run'})
     expr='log_id("cloudaudit.googleapis.com/activity") AND protoPayload.serviceName=(' + ' OR '.join(
         '"'+n+'"' for n in names)+')'
-    events=c.cloud('logging','read',expr,'--freshness=399d','--limit=301')
+    t = datetime.fromisoformat(started.replace('Z','+00:00')).replace(microsecond=0)
+    end = datetime.now(timezone.utc)
+    events = []
+    days = 7
+    while t < end:
+        u = min(t + timedelta(days=days), end)
+        print('Checking', t.date(), 'to', u.date(), flush=True)
+        query = f'({expr}) AND timestamp >= "{t.isoformat()}" AND timestamp < "{u.isoformat()}"'
+        try:
+            batch = c.cloud('logging','read',query,'--limit=301')
+        except c.Stop as e:
+            if days == 1 or 'TimeoutExpired' not in str(e):
+                raise
+            days = 1
+            continue
+        c.require(isinstance(batch,list) and len(events)+len(batch)<301,'Incomplete history')
+        events.extend(batch)
+        t = u
     require(isinstance(events,list) and len(events)<301,'Admin Activity coverage incomplete')
     confirmed=False
     other=set()
@@ -263,7 +280,7 @@ def apply(p):
 def main():
     os.umask(0o077)
     require(sys.argv[1:] in ([],['audit'],['apply']),'Use audit or apply')
-    print('020F.3 v2',P,'| No deployment, infrastructure creation or delivery.',flush=True)
+    print('020F.3 v3',P,'| No deployment, infrastructure creation or delivery.',flush=True)
     hold.clear()
     p,owner=c.guard()
     present=direct(p)
@@ -293,4 +310,4 @@ if __name__=='__main__':
         sys.exit(main())
     except (Exception,KeyboardInterrupt) as e:
         print('STOP',str(e) if isinstance(e,c.Stop) else type(e).__name__)
-        sys.exit('Verify state with python3 ~/mbd-020f3-v2.zip audit. No automatic retry.')
+        sys.exit('Verify state with python3 ~/mbd-020f3-v3.zip audit. No automatic retry.')

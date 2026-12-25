@@ -4,7 +4,7 @@
 
 ## Operator
 
-Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v2.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v2.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v2.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
+Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v3.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v3.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v3.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
 
 The package validates the staging ID and number, owner, dedicated builder, exact 020F.2 build and Docker steps, private revision, runtime role and direct secret policies. Previous evidence covers the immutable build's source archive. No new build or source upload occurs. The checks use a short-lived gcloud credential in memory for HTTPS GET requests to run.googleapis.com and cloudbuild.googleapis.com. No authentication values, secret payloads or raw logs are printed. No new APIs are requested.
 
@@ -29,3 +29,7 @@ The operator reported no IAM write during v1. All three Cloud Run list calls in 
 v2 requires an independent Admin Activity check for these six services and Cloud Run. It reads up to 301 entries for 399 days. A project at least 395 days old, 301 results, missing positive evidence of the Singapore 020D creation, any unexpected Run target, method or region, or any admin activity for the six other services blocks the write. Only an exact triple of Cloud Run location-policy denials in me-central2 may use this evidence instead of a direct inventory there. Other denials still block the write. This is indirect evidence. Log ingestion may lag. Keep staging idle during checks. No policy or billing exception is requested.
 
 [Admin Activity](https://docs.cloud.google.com/logging/docs/audit) · [Retention](https://docs.cloud.google.com/logging/quotas) · [Cloud Run audit methods](https://docs.cloud.google.com/run/docs/audit-logging)
+
+## v3 query timeout repair
+
+The operator's v2 run passed the direct and regional screens but hit the local 100-second timeout on the 399-day Admin Activity query. No IAM write occurred. The new query runs from the staging project's creation time rounded down to the second until a fixed UTC cutoff. Adjacent seven-day UTC intervals include their start and exclude their end. A timeout repeats only the unfinished read in one-day intervals. A second timeout, incomplete evidence or a cumulative total of 301 or more records blocks the write. The original project-age guard and positive Singapore creation requirement remain. The one-paste recovery command for the verified v2 ZIP applies equivalent batching in memory and leaves the local ZIP intact. No write is retried.

@@ -104,7 +104,7 @@ class Gate(unittest.TestCase):
                resource=dict(labels=dict(location=self.c.REGION)))
         records=change(e) if change else [e]
         started=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=days)
-        self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records])
+        self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records,[],[]])
         m['history']()
 
     def test_positive_history(self):
@@ -129,3 +129,20 @@ class Gate(unittest.TestCase):
         with patch.object(sys,'argv',['run','apply']):
             self.assertEqual(self.m['main'](),2)
         self.m['apply'].assert_not_called()
+
+    def test_contiguous_history(self):
+        self.history()
+        queries=[call.args[2] for call in self.c.cloud.call_args_list[1:]]
+        self.assertEqual(len(queries),3)
+        for left,right in zip(queries,queries[1:]):
+            self.assertEqual(left.split('timestamp < ')[1],right.split('timestamp >= ')[1].split(' AND')[0])
+
+    def test_admin_timeout_retry(self):
+        m=self.m
+        start=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=10)
+        self.c.cloud=Mock(side_effect=[dict(createTime=start.isoformat()),self.c.Stop('TimeoutExpired'),self.c.Stop('TimeoutExpired')])
+        with self.assertRaisesRegex(self.c.Stop,'TimeoutExpired'):
+            m['history']()
+        first,retry=[x.args[2] for x in self.c.cloud.call_args_list[1:]]
+        self.assertEqual(first.split('timestamp <')[0],retry.split('timestamp <')[0])
+        self.assertLess(retry,first)
