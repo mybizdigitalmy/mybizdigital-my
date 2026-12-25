@@ -4,7 +4,7 @@ import {privateHandler, newsletterPrivate} from '../../functions/private-staging
 
 const email = 'owner@example.invalid';
 const env = {GCLOUD_PROJECT:'mybizdigital-staging',K_SERVICE:'private',K_REVISION:'test',
-  MBD_PRIVATE_DOI:'enabled',MBD_STAGING_LIST:'91'};
+  MBD_PRIVATE_DOI:'enabled',MBD_STAGING_LIST:'4'};
 const credentials = {email,api:'mock',challenge:'fixture',pepper:'q'.repeat(40)};
 function fixture(config={}, keys={}, result=201, proof={}) {
   const calls=[], rows=new Map();
@@ -39,7 +39,7 @@ test('private Singapore function, bounded resources and scoped secret bindings',
 test('reject missing activation, unsafe list, runtime or project before any provider call',async()=>{
   for(const override of [{MBD_PRIVATE_DOI:''},{GCLOUD_PROJECT:'production'},{K_SERVICE:''},
       {FUNCTIONS_EMULATOR:'true'},{FIRESTORE_EMULATOR_HOST:'localhost'},
-      ...['','3','03','4.5','-1','bad','1e2'].map(MBD_STAGING_LIST=>({MBD_STAGING_LIST}))]){
+      ...['','2','91','04','3','03','4.5','-1','bad','1e2'].map(MBD_STAGING_LIST=>({MBD_STAGING_LIST}))]){
     const f=fixture(override);
     assert.equal((await f.post()).code,503);
     assert.equal(f.calls.length,0);
@@ -61,7 +61,7 @@ test('isolated DOI, no proxy header trust, no raw email in receipts or duplicate
   assert.deepEqual(await f.post(),{code:202,status:'accepted'});
   assert.equal(f.calls[0].options.body.has('remoteip'),false);
   assert.equal(f.calls[1].url,'https://api.brevo.com/v3/contacts/doubleOptinConfirmation');
-  assert.deepEqual(JSON.parse(f.calls[1].options.body),{email,includeListIds:[91],templateId:5,
+  assert.deepEqual(JSON.parse(f.calls[1].options.body),{email,includeListIds:[4],templateId:5,
     redirectionUrl:'https://mybizdigital-staging.web.app/#mbd-footer-newsletter-title'});
   assert.equal(JSON.stringify([...f.rows]).includes(email),false);
   assert.equal((await f.post()).code,429);

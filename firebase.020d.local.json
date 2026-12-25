@@ -1,0 +1,1 @@
+{"firestore":{"rules":"firestore.020a.rules","predeploy":["node scripts/block-020a-deploy.mjs"]},"emulators":{"ui":{"enabled":false},"firestore":{"host":"127.0.0.1","port":8086}}}

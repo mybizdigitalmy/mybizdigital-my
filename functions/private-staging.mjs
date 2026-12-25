@@ -18,8 +18,7 @@ export function privateHandler({env, getDb, credentials, send}) {
     if (env.GCLOUD_PROJECT !== project || env.FUNCTIONS_EMULATOR || env.FIRESTORE_EMULATOR_HOST ||
         env.MBD_PRIVATE_DOI !== 'enabled' || !env.K_SERVICE || !env.K_REVISION) return unavailable();
     const listId = Number(env.MBD_STAGING_LIST);
-    if (!Number.isSafeInteger(listId) || listId <= 0 || listId === 3 ||
-        String(listId) !== env.MBD_STAGING_LIST) return unavailable();
+    if (listId !== 4 || env.MBD_STAGING_LIST !== '4') return unavailable();
     try {
       const {email, api, challenge, pepper} = credentials();
       if (![email, api, challenge, pepper].every(v => typeof v === 'string' && v.trim() === v && v.length > 0)
