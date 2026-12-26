@@ -15,6 +15,7 @@ def run(case):
     grants=[]
     svc=None
     hits=[]
+    events=[]
     raw={'/'+p.name:p.read_bytes() for p in Path(sys.argv[2]).glob('*.html')}
     versions[old]={k:d['sha'](v) for k,v in raw.items()}
     versions[old].update({'/demo'+str(i):'a'*64 for i in range(175)})
@@ -24,7 +25,7 @@ def run(case):
     def cloud(*args):
         if 'get-iam-policy' in args:return {'bindings':copy.deepcopy(grants)}
         assert args[3]==d['S']
-        if 'add-iam-policy-binding' in args:grants.append({'role':'roles/run.invoker','members':['allUsers']})
+        if 'add-iam-policy-binding' in args:events.append('public');grants.append({'role':'roles/run.invoker','members':['allUsers']})
         elif 'remove-iam-policy-binding' in args:grants.clear()
         else:raise AssertionError()
     def req(h,p,method='GET',body=None,missing=False,headers=None):
@@ -40,16 +41,28 @@ def run(case):
             if '/files?' in p:
                 v=old if old in p else new
                 return {'files':[dict(path=k,hash=v0) for k,v0 in versions[v].items()]}
-            if p.endswith('/versions'):return {'name':new}
+            if p.endswith('/versions'):
+                assert body=={'status':'CREATED'} and svc is None and not grants
+                events.append('draft')
+                if case=='400':raise d['c'].Stop('HTTP 400')
+                return {'name':new,'status':'CREATED'}
             if p.endswith(':populateFiles'):
                 versions[new]=body['files']
                 return {'uploadRequiredHashes':list(set(versions[new].values())-set(versions[old].values())),'uploadUrl':'https://'+d['UP']+'/upload/'+new+'/files'}
-            if method=='PATCH':return {'status':'FINALIZED'}
+            if method=='PATCH':
+                assert p.endswith('?updateMask=status,config') and svc and not grants
+                assert body['config']['rewrites']==[{'glob':'/api/newsletter','run':{'serviceId':'mbd-newsletter-020f','region':'asia-southeast1'}}]
+                assert body['status']=='FINALIZED'
+                events.append('final')
+                if case=='reject':raise d['c'].Stop('rejected config')
+                if case=='mismatch':return {'status':'FINALIZED','config':cfg}
+                return body
         if h==d['UP']:
             assert p.endswith(d['sha'](body));import gzip;data[d['sha'](body)]=gzip.decompress(body);return {}
         if h==d['RUN']:
             if method=='GET':return svc
             assert p.endswith('?serviceId='+d['S'])
+            events.append('private')
             svc=dict(body,name=d['TARGET'][4:],uri='https://'+host,terminalCondition={'state':'CONDITION_SUCCEEDED'})
             return {'name':'projects/'+d['N']+'/locations/'+d['R']+'/operations/test','done':True}
         if h==d['WEB'] and p!=d['ENDPOINT']:
@@ -64,14 +77,21 @@ def run(case):
     with patch.object(d['time'],'sleep',lambda t:None),patch.dict(d,dict(request=req,runtime=lambda:'digest')),patch.object(d['prior'],'private',lambda:None),patch.object(d['c'],'cloud',cloud),patch.object(sys.stdin,'isatty',return_value=True),patch.object(d['select'],'select',return_value=([],[],[])),contextlib.redirect_stdout(io.StringIO()) as buf,patch.object(buf,'isatty',return_value=True):
         try:d['main']('apply')
         except (KeyboardInterrupt,d['c'].Stop):
-            assert case in ('badclient','drift','interrupt')
+            assert case in ('badclient','drift','interrupt','400','reject','mismatch')
+            if case=='400':assert svc is None and events==['draft']
+            if case in ['reject','mismatch']:assert events==['draft','private','final']
             assert not grants
             if case=='badclient':assert hits==[new,old]
             else:assert not hits
         else:
-            assert case=='pass' and active==new and not grants
+            assert case=='pass' and active==new and not grants and events==['draft','private','final','public']
             assert versions[new]['/demo10']==versions[old]['/demo10']
             d['restore']()
             assert active==old
     print('PASS',case)
-for case in ('pass','drift','badclient','interrupt'):run(case)
+for case in ('pass','drift','badclient','interrupt','400','reject','mismatch'):run(case)
+
+error=b'{"error":{"status":"INVALID_ARGUMENT","message":"Cloud Run service does not exist example@invalid.test","details":[{"fieldViolations":[{"field":"version.config.rewrites","description":"bad privatevaluehere"}]}]}}'
+safe=d['diagnostic'](error)
+assert 'INVALID_ARGUMENT' in safe and 'rewrite' in safe and '@' not in safe and 'privatevaluehere' not in safe
+print('PASS redaction')
