@@ -24,6 +24,30 @@ token=None
 def load(path):
     with zipfile.ZipFile(sys.argv[0]) as f: return f.read(path)
 def sha(data): return hashlib.sha256(data).hexdigest()
+def diagnostic(raw):
+    # Only fixed categories, known protobuf field names and standard reason codes.
+    try:
+        d=json.loads(raw)['error']
+        info=[]
+        if d.get('status') in ('INVALID_ARGUMENT','FAILED_PRECONDITION','NOT_FOUND',
+            'ALREADY_EXISTS','PERMISSION_DENIED','UNAUTHENTICATED','RESOURCE_EXHAUSTED',
+            'ABORTED','INTERNAL','UNAVAILABLE','OUT_OF_RANGE'):info.append(d['status'])
+        messages=[d.get('message','')]
+        for x in d.get('details',[]):
+            for y in x.get('fieldViolations',[]):
+                messages.extend([y.get('field',''),y.get('description','')])
+            messages.append(x.get('reason',''))
+        text=' '.join(messages).lower().replace('_',' ')
+        for term in ('cloud run','service','region','rewrite','config','version','status','labels',
+                     'hosting','glob','field','unknown name','permission','quota','already exists',
+                     'invalid','disabled','not found','does not exist','missing','required','conflict',
+                     'not supported','not enabled','must be','billing','api key','authentication',
+                     'denied','payload','size','malformed','header','hash','project','location',
+                     'allow unauthenticated','not authorized','expired','unable to','create','access'):
+            if term in text:info.append(term)
+        if info:return ' / '.join(info[:14])
+    except (KeyError,TypeError,ValueError,AttributeError):pass
+    return 'no recognized fields'
 def request(host,path,method='GET',body=None,missing=False,headers=None):
     global token
     private=host in (FIRE,UP,RUN)
@@ -44,11 +68,7 @@ def request(host,path,method='GET',body=None,missing=False,headers=None):
         if not private:return r.status,dict((k.lower(),v) for k,v in r.getheaders()),raw
         if missing and r.status==404:return None
         if not 200<=r.status<300:
-            reason=''
-            try:
-                msg=json.loads(raw)['error']['message']
-                reason=next((s for s in ('permission','quota','already exists','invalid','disabled','not found','conflict') if s in msg.lower()),'')
-            except Exception:pass
+            reason=diagnostic(raw)
             raise c.Stop(host+' '+method+' '+path.split('?')[0]+' HTTP '+str(r.status)+' '+reason)
         return json.loads(raw) if raw and host!=UP else {}
     finally:conn.close()
@@ -121,17 +141,28 @@ def baseline():
 
 def stage(old,cfg,paths,blobs):
     ok(current()[0]==old,'release drift')
-    name=version(fb(SITE+'/versions','POST',{'config':cfg})['name'])
+    log('Creating an unpublished Hosting draft without rewrites')
+    draft=fb(SITE+'/versions','POST',{'status':'CREATED'})
+    name=version(draft['name'])
+    ok(name!=old and draft.get('status')=='CREATED','unexpected draft status')
     result=fb(name+':populateFiles','POST',{'files':paths})
     base='/upload/'+name+'/files'
     needed=set(result.get('uploadRequiredHashes',[]))
     ok(needed<=blobs.keys() and (not needed or result['uploadUrl']=='https://'+UP+base),'unexpected upload request')
     for digest in needed:
         request(UP,base+'/'+digest,'POST',blobs[digest],headers={'Content-Type':'application/octet-stream'})
-    final=fb(name+'?updateMask=status','PATCH',{'status':'FINALIZED'})
-    ok(final['status']=='FINALIZED' and files(name)==paths,'Hosting file verification')
-    log('PASS candidate manifest verified before release')
+    log('PASS draft files submitted. No Hosting release yet.')
     return name
+
+def finalize(name,old,cfg,paths):
+    ok(current()[0]==old,'concurrent Hosting release')
+    log('Finalizing staged files and newsletter rewrite with the QA backend ready')
+    final=fb(version(name)+'?updateMask=status,config','PATCH',{'status':'FINALIZED','config':cfg})
+    ok(final['status']=='FINALIZED' and files(name)==paths,'Hosting file verification')
+    applied=final.get('config') or fb(name)['config']
+    ok(applied.get('rewrites')==cfg['rewrites'] and applied.get('headers')==cfg['headers'],
+       'Hosting routing or response headers changed')
+    log('PASS candidate manifest, response headers and exact QA rewrite')
 
 def runtime():
     prior.iam()
@@ -186,7 +217,8 @@ def create(digest,code,end):
         if op.get('done'):break
         time.sleep(5)
         op=request(RUN,'/v2/'+name)
-    ok(op.get('done') and not op.get('error'),'check QA service creation')
+    ok(op.get('done'),'QA service operation pending')
+    if op.get('error'):raise c.Stop('QA service creation '+diagnostic(json.dumps(op)))
     s=service()
     owns(s)
     ok(not s.get('invokerIamDisabled') and not grants() and s['terminalCondition']['state']=='CONDITION_SUCCEEDED','new service IAM')
@@ -238,7 +270,7 @@ def checksite():
     ok(status==200 and data==load('client.js'),'client file')
 def main(mode):
     ok(mode in ('audit','apply','close','rollback'),'mode')
-    log('PHASE1-020F.6',mode,P,R,'No email delivery')
+    log('PHASE1-020F.6 v2',mode,P,R,'No email delivery')
     if mode in ('close','rollback'):
         ok(c.cli('config','get-value','project')==P and str(c.cloud('projects','describe',P)['projectNumber'])==N,'project')
         close()
@@ -260,11 +292,14 @@ def main(mode):
     code=secrets.token_hex(32)
     end=int((time.time()+1800)*1000)
     host=create(digest,code,end)
+    finalize(candidate,old,args[1],args[2])
     published=False
+    attempted=False
     try:
         public(True)
         negative(host,code)
         ok(current()[0]==old,'concurrent release')
+        attempted=True
         release(candidate,PREFIX+old.split('/')[-1])
         published=True
         checksite()
@@ -284,14 +319,15 @@ def main(mode):
         raise
     finally:
         failed=sys.exc_info()[0] is not None
-        close()
-        if failed and published and current()[0]==candidate:restore()
+        try:close()
+        finally:
+            if failed and attempted and current()[0]==candidate:restore()
     log('DONE QA service restricted. Staging footer disabled for ordinary visitors. No email sent.')
     log('Report the inline result separately. Browser success is not inferred by this script.')
 if __name__=='__main__':
     try:main(sys.argv[1] if len(sys.argv)==2 else 'audit' if len(sys.argv)==1 else '')
     except (Exception,KeyboardInterrupt) as e:
         log('HOLD',str(e) if isinstance(e,(network.Hold,c.Stop)) else type(e).__name__+' at step '+str(__import__('traceback').extract_tb(e.__traceback__)[-1].lineno))
-        log('If interrupted during access, use python3 ~/mbd-020f6.zip close')
-        log('For status use python3 ~/mbd-020f6.zip audit')
+        log('If interrupted during access, use python3 ~/mbd-020f6-v2.zip close')
+        log('For status use python3 ~/mbd-020f6-v2.zip audit')
         sys.exit(1)
