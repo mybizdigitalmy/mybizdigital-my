@@ -4,7 +4,7 @@
 
 ## Operator
 
-Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v4.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v4.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v4.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
+Package with Python 3 from the repository root using `python3 infra/020f3/pack.py mbd-020f3-v5.zip`. Use the staging owner's Cloud Shell, with no simultaneous IAM changes or builds. Upload once and run `python3 ~/mbd-020f3-v5.zip apply`. Without apply the package only audits. On interruption or a post-write error run `python3 ~/mbd-020f3-v5.zip audit`. A HOLD before the write leaves policy untouched. Share only the summary and HOLD lines.
 
 The package validates the staging ID and number, owner, dedicated builder, exact 020F.2 build and Docker steps, private revision, runtime role and direct secret policies. Previous evidence covers the immutable build's source archive. No new build or source upload occurs. The checks use a short-lived gcloud credential in memory for HTTPS GET requests to run.googleapis.com and cloudbuild.googleapis.com. No authentication values, secret payloads or raw logs are printed. No new APIs are requested.
 
@@ -41,3 +41,11 @@ The live v2 operator run with bounded queries reviewed five admin events over 54
 v4 handles that method separately. It reads the known successful 020D build from Singapore and checks its ID, project, time, default identity and image or source. It requires one successful submission from the staging owner in Singapore within 60 seconds of that build. It permits at most one earlier permission denial within two minutes of the recorded 020D upload at 06:55:30 UTC on December 25. It rejects conflicting targets, unexpected actors, regions, outcomes, and explicit incompatible build references. Where logs omit the build ID this is historical correlation using time, actor, project, location and inventory. Direct Dammam inventory remains unavailable. Other IAM gates and release restrictions are unchanged.
 
 Run once during an idle period. Do not run simultaneous deployments. The default account may lose abilities used by future implicit builds. Explicitly select the dedicated builder for future source builds. Only the operator's post-write output can establish whether the grant was removed.
+
+## v5 generation-only audit records
+
+The operator's read-only check showed that both SubmitBuild requests omitted bucket and object. Neither response exposed the build ID. The successful event at 07:02:49 UTC on 25 December 2026 matched the resolved generation. The earlier denied event at 06:55:31 UTC had a different generation. Both matched the owner and expected image pattern. The previous script stopped before changing IAM.
+
+This revision supersedes the v4 submission rules. It requires both known events to the second, the expected owner, Singapore location and 020D image pattern, plus the independent Cloud Build record with the expected build ID, time, account, images, service source prefix and resolved generation. The success must match that generation and any reported path must agree. The permission denial must have a different generation and cannot count as a successful build. A generation alone does not identify an object. This is correlation for the IAM dependency review, not independent proof of the omitted audit paths. The conditional IAM change still requires all other checks. A delayed readback can trigger additional reads only, never another write. Require a final false Editor result and successful post-checks before recording removal.
+
+[Audit request omissions](https://docs.cloud.google.com/logging/docs/reference/audit/auditlog/rest/Shared.Types/AuditLog) · [Object generations](https://docs.cloud.google.com/storage/docs/metadata)

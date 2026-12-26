@@ -65,7 +65,7 @@ class Gate(unittest.TestCase):
             with self.assertRaises(self.c.Stop):
                 self.m['rows']('dummy',self.c.REGION,'builds')
     def test_modes(self):
-        self.c.policy=Mock(return_value=self.p)
+        self.c.policy=Mock(side_effect=[self.p,self.m['change'](self.p)])
         self.c.guard=Mock(return_value=(self.p,'user:test'))
         self.c.preflight=Mock()
         for name in ('build','context','services','logs','inventory','history','apply'):
@@ -103,7 +103,7 @@ class Gate(unittest.TestCase):
                                  methodName='google.cloud.run.v1.Services.CreateService'),
                resource=dict(labels=dict(location=self.c.REGION)))
         records=change(e) if change else [e]
-        records=records+[self.submission()]
+        records=records+[self.submission(),self.submission(True)]
         started=m['datetime'].now(m['timezone'].utc)-m['timedelta'](days=days)
         self.c.cloud=Mock(side_effect=[dict(createTime=started.isoformat()),records,[],[],self.build_record()])
         m['history']('user:test')
@@ -150,21 +150,25 @@ class Gate(unittest.TestCase):
 
     def build_record(self):
         m=self.m
-        return dict(id=m['OLD_BUILD'],projectId=m['P'],createTime=m['OLD_TIME'].isoformat(),
+        return dict(sourceProvenance=dict(resolvedStorageSource=dict(bucket=m['previous'].ORIGINAL,
+                    object='services/'+self.c.SVC+'/original.zip',generation='8002')),
+                    id=m['OLD_BUILD'],projectId=m['P'],createTime=m['OLD_TIME'].isoformat(),
                     serviceAccount='projects/p/serviceAccounts/'+self.c.DEFAULT,status='SUCCESS',
                     images=[m['R']+'-docker.pkg.dev/'+m['P']+'/cloud-run-source-deploy/'+self.c.SVC+':latest'])
 
     def submission(self,denied=False):
         m=self.m
         return dict(logName='projects/'+m['P']+'/logs/cloudaudit.googleapis.com%2Factivity',
-                    timestamp=m['DENIED_TIME' if denied else 'OLD_TIME'].isoformat(),
+                    timestamp='2026-12-25T06:55:31.294806Z' if denied else '2026-12-25T07:02:49.179867Z',
                     protoPayload=dict(serviceName='run.googleapis.com',
                         resourceName='projects/'+m['P']+'/locations/'+m['R'],
                         methodName='google.cloud.run.v2.Builds.SubmitBuild',
+                        request=dict(storageSource=dict(generation='8001' if denied else '8002'),
+                                     imageUri=self.build_record()['images'][0]),
                         authenticationInfo=dict(principalEmail='test'),status=dict(code=7 if denied else 0)))
 
     def test_no_label_and_previous_denial(self):
-        self.history(lambda e:[e,self.submission(True)])
+        self.history(lambda e:[e,e,e])
 
     def test_unmatched_submission(self):
         m=self.m
@@ -176,7 +180,7 @@ class Gate(unittest.TestCase):
             e['protoPayload'][key]=value
             self.c.cloud=Mock(return_value=self.build_record())
             with self.assertRaises(self.c.Stop):
-                m['check_submissions']([(e,{m['R']},set())],'user:test')
+                m['check_submissions']([(e,{m['R']},set()),(self.submission(True),{m['R']},set())],'user:test')
 
     def test_missing_duplicate_or_wrong_region(self):
         m=self.m
@@ -193,3 +197,41 @@ class Gate(unittest.TestCase):
             self.c.cloud=Mock(return_value={**self.build_record(),field:value})
             with self.assertRaises(self.c.Stop):
                 self.m['original_build']()
+
+    def pair(self,success=None,denied=None,build=None):
+        m=self.m
+        self.c.cloud=Mock(return_value=build or self.build_record())
+        m['check_submissions']([(e,{m['R']},set()) for e in
+            (success or self.submission(),denied or self.submission(True))],'user:test')
+
+    def test_generation_only_and_full_source(self):
+        self.pair()
+        e=self.submission()
+        e['protoPayload']['request']['storageSource']=self.build_record()['sourceProvenance']['resolvedStorageSource']
+        self.pair(e)
+
+    def test_bad_source_evidence(self):
+        for key,val in [('generation','8001'),('generation',''),('bucket','unexpected'),
+                        ('object','services/'+self.c.SVC+'/different.zip')]:
+            e=self.submission()
+            e['protoPayload']['request']['storageSource'][key]=val
+            with self.assertRaises(self.c.Stop):
+                self.pair(e)
+
+    def test_denial_cannot_explain_success(self):
+        d=self.submission(True)
+        d['protoPayload']['request']['storageSource']['generation']='8002'
+        with self.assertRaises(self.c.Stop):
+            self.pair(denied=d)
+
+    def test_conflicting_build_source(self):
+        with self.assertRaises(self.c.Stop):
+            self.pair(build=dict(self.build_record(),source=dict(storageSource=dict(generation=8001))))
+
+    def test_delayed_readback_single_write(self):
+        self.c.policy=Mock(side_effect=[self.p,self.p,self.m['change'](self.p)])
+        self.c.cloud=Mock()
+        self.c.preflight=Mock()
+        with patch.object(self.m['time'],'sleep'):
+            self.m['apply'](self.p)
+        self.c.cloud.assert_called_once()

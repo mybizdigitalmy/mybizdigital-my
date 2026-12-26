@@ -112,7 +112,7 @@ def logs():
 
 OLD_BUILD='cbe7c95b-32b2-4764-b6de-90b2256469a2'
 OLD_TIME=datetime(2026,12,25,7,2,49,tzinfo=timezone.utc)
-DENIED_TIME=datetime(2026,12,25,6,55,30,tzinfo=timezone.utc)
+DENIED_TIME=datetime(2026,12,25,6,55,31,tzinfo=timezone.utc)
 
 def instant(value):
     t=datetime.fromisoformat(value.replace('Z','+00:00'))
@@ -134,14 +134,21 @@ def original_build():
     src=b.get('sourceProvenance',{}).get('resolvedStorageSource') or b.get('source',{}).get('storageSource',{})
     named=src.get('bucket')==previous.ORIGINAL and src.get('object','').startswith('services/'+c.SVC+'/')
     print('020D archive path match',named,'| image references',len(images),'| all expected',all(old_image(x) for x in images))
-    require(all(old_image(x) for x in images) and (images or named),
+    require(images and all(old_image(x) for x in images) and named,
             'Historical build lacks a verified 020D source or image')
     return b
 
 def check_submissions(entries,owner):
     require(owner and owner.startswith('user:'),'Owner identity unavailable')
-    require(1<=len(entries)<=2,'Review number of SubmitBuild events')
+    require(len(entries)==2,'Review number of SubmitBuild events')
     b=original_build()
+    ref=b['sourceProvenance']['resolvedStorageSource']
+    generation=str(ref.get('generation',''))
+    require(re.fullmatch('[1-9][0-9]{0,23}',generation),'Missing resolved build generation')
+    for key in ('bucket','object','generation'):
+        raw=b.get('source',{}).get('storageSource',{}).get(key)
+        if raw and not (key=='generation' and str(raw)=='0'):
+            require(str(raw)==str(ref[key]),'Cloud Build source conflict: '+key)
     successful=denied=0
     for event,locations,targets in entries:
         a=event['protoPayload']
@@ -162,28 +169,34 @@ def check_submissions(entries,owner):
                 request['serviceAccount'].split('/')[-1]==c.DEFAULT),'Unexpected build account or pool')
         uri=request.get('imageUri')
         source=request.get('storageSource') or {}
-        require(not uri or old_image(uri),'Unexpected submission image')
-        if source:
-            require(source.get('bucket')==previous.ORIGINAL and
-                    source.get('object','').startswith('services/'+c.SVC+'/'),'Unexpected submission source')
+        require(uri and old_image(uri),'Missing or unexpected submission image')
+        require(isinstance(source,dict),'Malformed request source')
+        # Audit logs may omit both path fields. Never infer them from the generation.
+        bucket=source.get('bucket')
+        obj=source.get('object')
+        gen=str(source.get('generation',''))
+        require(re.fullmatch('[1-9][0-9]{0,23}',gen),'Missing submission generation')
+        require(not bucket or bucket==ref['bucket'],'Conflicting request bucket')
+        require(not obj or (isinstance(obj,str) and obj.startswith('services/'+c.SVC+'/')),
+                'Conflicting request service')
+        print('Source fields present: bucket',bool(bucket),'object',bool(obj),'generation match',gen==generation)
         metadata=response.get('buildOperation',{}).get('metadata',{}).get('build',{})
         ids={x for x in [metadata.get('id'),response.get('buildId')] if x}
         ids.update(re.findall(r'/builds/([0-9a-f-]{36})(?:/|$)',a.get('resourceName','')))
         require(ids<={OLD_BUILD},'Different build ID in response')
         if code==7:
             # Earlier failure while reading the original 020D source. Never count as success.
-            require(not ids and abs((when-DENIED_TIME).total_seconds())<=120,
+            require(not ids and when.replace(microsecond=0)==DENIED_TIME and gen!=generation,
                     'Unexpected denied submission')
             denied+=1
         else:
-            require(code==0 and abs((when-instant(b['createTime'])).total_seconds())<=60,
+            require(code==0 and when.replace(microsecond=0)==OLD_TIME and
+                    abs((when-instant(b['createTime'])).total_seconds())<2,
                     'Unmatched submission time or result')
-            if source:
-                seen=b.get('source',{}).get('storageSource',{})
-                if seen.get('bucket')==previous.ORIGINAL:
-                    require(source['object']==seen.get('object'),'Different 020D source object')
+            require(gen==generation,'Successful generation differs from build')
+            require(not obj or obj==ref['object'],'Different 020D source object')
             successful+=1
-    require(successful==1 and denied<=1,'Expected one correlated successful 020D submission')
+    require(successful==1 and denied==1,'Expected one correlated successful 020D submission')
     print('PASS historical 020D submission correlated. Prior permission denials',denied)
 
 
@@ -355,14 +368,23 @@ def apply(p):
         f.flush()
         print('Removing only direct default compute Editor, using policy etag.',flush=True)
         c.cloud('projects','set-iam-policy',P,f.name)
-    require(c.normalized(c.policy())==c.normalized(q),'Post-write policy differs. Audit before further action.')
+    # Read back only. Never retry a policy write, even on a timeout.
+    for delay in (0,2,5,10):
+        if delay:
+            time.sleep(delay)
+        observed=c.policy()
+        if c.normalized(observed)==c.normalized(q):
+            break
+        require(c.normalized(observed)==c.normalized(p),'Unrelated policy drift. Audit before further action.')
+    else:
+        raise c.Stop('Updated policy not visible. Audit before further action.')
     print('PASS direct Editor removed. Other project bindings preserved.')
     c.preflight()
 
 def main():
     os.umask(0o077)
     require(sys.argv[1:] in ([],['audit'],['apply']),'Use audit or apply')
-    print('020F.3 v4',P,'| No deployment, infrastructure creation or delivery.',flush=True)
+    print('020F.3 v5',P,'| No deployment, infrastructure creation or delivery.',flush=True)
     hold.clear()
     p,owner=c.guard()
     present=direct(p)
@@ -383,7 +405,9 @@ def main():
         apply(p)
     else:
         print('No write. Audit mode or direct Editor already absent.')
-    print('Direct Editor after review:',direct(c.policy()))
+    remaining=direct(c.policy())
+    print('Direct Editor after review:',remaining)
+    require(sys.argv[1:]!=['apply'] or not remaining,'Editor still present. Audit only.')
     print('DONE. Future staging builds must explicitly select the dedicated builder.')
     return 0
 
@@ -392,4 +416,4 @@ if __name__=='__main__':
         sys.exit(main())
     except (Exception,KeyboardInterrupt) as e:
         print('STOP',str(e) if isinstance(e,c.Stop) else type(e).__name__)
-        sys.exit('Verify state with python3 ~/mbd-020f3-v4.zip audit. No automatic retry.')
+        sys.exit('Verify state with python3 ~/mbd-020f3-v5.zip audit. No automatic retry.')
