@@ -1,0 +1,297 @@
+"""Staging-only, supervised QA. No provider delivery, contact operations or builds."""
+import copy, gzip, hashlib, http.client, json, re, secrets, select, subprocess, sys, time, zipfile
+from urllib.parse import quote
+import checks as c, network, prior
+P,N,R=c.PROJECT,c.NUMBER,c.REGION
+S='mbd-newsletter-020f'
+WEB=P+'.web.app'
+RUN='run.googleapis.com'
+SITE='sites/'+P
+FIRE='firebasehosting.googleapis.com'
+UP='upload-firebasehosting.googleapis.com'
+COL='/v2/projects/'+P+'/locations/'+R+'/services'
+TARGET=COL+'/'+S
+ENDPOINT='/api/newsletter'
+ASSET='/assets/qa-020f6.js'
+TAG=b'<script type="module" src="/assets/qa-020f6.js"></script>'
+SECRET='MBD_STAGING_TURNSTILE_KEY'
+PREFIX='020F.6 synthetic QA base '
+MARK='mbd-020f6'
+PAGES='index about business-apps contact order-support privacy-policy product-support terms-and-conditions web-development'.split()
+ok=c.require
+log=prior.log
+token=None
+def load(path):
+    with zipfile.ZipFile(sys.argv[0]) as f: return f.read(path)
+def sha(data): return hashlib.sha256(data).hexdigest()
+def request(host,path,method='GET',body=None,missing=False,headers=None):
+    global token
+    private=host in (FIRE,UP,RUN)
+    ok(private or host==WEB or re.fullmatch(S+r'-[a-z0-9.-]+[.]run[.]app',host),'unexpected host')
+    h=dict(headers or {})
+    if private:
+        if token is None: token=c.cli('auth','print-access-token','--project='+P)
+        h['Authorization']='Bearer '+token
+        h['X-Goog-User-Project']=P
+    if isinstance(body,dict):
+        body=json.dumps(body).encode()
+        h['Content-Type']='application/json'
+    conn=http.client.HTTPSConnection(host,timeout=55)
+    try:
+        conn.request(method,path,body,headers=h)
+        r=conn.getresponse()
+        raw=r.read(4*1024*1024)
+        if not private:return r.status,dict((k.lower(),v) for k,v in r.getheaders()),raw
+        if missing and r.status==404:return None
+        if not 200<=r.status<300:
+            reason=''
+            try:
+                msg=json.loads(raw)['error']['message']
+                reason=next((s for s in ('permission','quota','already exists','invalid','disabled','not found','conflict') if s in msg.lower()),'')
+            except Exception:pass
+            raise c.Stop(host+' '+method+' '+path.split('?')[0]+' HTTP '+str(r.status)+' '+reason)
+        return json.loads(raw) if raw and host!=UP else {}
+    finally:conn.close()
+
+def fb(path,*args):return request(FIRE,'/v1beta1/'+path,*args)
+def version(name):
+    ok(re.fullmatch(SITE+'/versions/[a-zA-Z0-9_-]+',name),'version identity')
+    return name
+def current():
+    r=fb(SITE+'/releases?pageSize=1')['releases'][0]
+    return version(r['version']['name']),r.get('message','')
+def release(name,message):
+    fb(SITE+'/releases?versionName='+version(name),'POST',{'message':message})
+    ok(current()[0]==name,'Hosting release not confirmed')
+def restore():
+    active,msg=current()
+    if msg.startswith(PREFIX):
+        old=version(SITE+'/versions/'+msg[len(PREFIX):])
+        ok(fb(old)['status']=='FINALIZED' and current()[0]==active,'rollback version changed')
+        release(old,'Restore staging before 020F.6')
+        log('PASS Hosting rollback')
+    else:log('No active 020F.6 Hosting release to roll back')
+def files(name):
+    found={}
+    page=''
+    for _ in range(12):
+        d=fb(version(name)+'/files?pageSize=500'+page)
+        for f in d['files']:
+            k='/'+f['path'].lstrip('/')
+            ok(k not in found and re.fullmatch('[a-f0-9]{64}',f['hash']),'file inventory')
+            found[k]=f['hash']
+        if not d.get('nextPageToken'):return found
+        page='&pageToken='+quote(d['nextPageToken'],safe='')
+    raise c.Stop('incomplete file inventory')
+
+def baseline():
+    info=fb('projects/'+N+'/'+SITE)
+    ok(info['name'] in ('projects/'+N+'/'+SITE,'projects/'+P+'/'+SITE) and info['defaultUrl'].rstrip('/') in ('https://'+WEB,'https://'+P+'.firebaseapp.com'),'Hosting target')
+    old,msg=current()
+    v=fb(old)
+    ok(v['status']=='FINALIZED' and ('1ef5be3' in msg or '3c5010' in old or msg=='Restore staging before 020F.6'),'review staging release')
+    cfg=copy.deepcopy(v['config'])
+    ok(not cfg.get('rewrites') and not cfg.get('redirects') and not cfg.get('cleanUrls'),'review Hosting routes')
+    ok(any(rule.get('glob')=='**' and any(k.lower()=='x-robots-tag' and 'noindex' in val for k,val in rule['headers'].items()) for rule in cfg['headers']),'staging robots')
+    original=files(old)
+    ok(len(original)==int(v['fileCount']) and 180<=len(original)<=215 and ASSET not in original
+       and ENDPOINT not in original and '/robots.txt' in original,'review Hosting manifest')
+    blobs={}
+    paths=original.copy()
+    def put(k,data):
+        b=gzip.compress(data,compresslevel=9,mtime=0)
+        paths[k]=sha(b)
+        blobs[paths[k]]=b
+    known=json.loads(load('pages.json'))
+    for n in PAGES:
+        path='/'+n+'.html'
+        status,h,data=request(WEB,'/' if n=='index' else path,headers={'Accept-Encoding':'gzip'})
+        ok(status==200 and 'noindex' in h.get('x-robots-tag',''),'staging HTML '+path)
+        raw=gzip.decompress(data) if h.get('content-encoding')=='gzip' else data
+        ok(sha(data)==original[path] or sha(raw)==known[path] or sha(gzip.compress(raw,mtime=0))==original[path],'review live HTML '+path)
+        ok(raw.count(b'id="newsletter-status"')==1 and raw.count(b'</body>')==1 and TAG not in raw and
+           b'mbd-phase1-newsletter-unavailable' in raw and b'noindex' in raw,'newsletter baseline '+path)
+        if n in ('index','contact'):ok(b'https://wa.me/601128194900?' in raw,'WhatsApp destination')
+        put(path,raw.replace(b'</body>',TAG+b'</body>'))
+    put(ASSET,load('client.js'))
+    cfg['rewrites']=[{'glob':ENDPOINT,'run':{'serviceId':S,'region':R}}]
+    ok(current()[0]==old,'staging changed during review')
+    log('PASS existing release, nine footer pages and WhatsApp links. Preserving other files.')
+    return old,cfg,paths,blobs
+
+def stage(old,cfg,paths,blobs):
+    ok(current()[0]==old,'release drift')
+    name=version(fb(SITE+'/versions','POST',{'config':cfg})['name'])
+    result=fb(name+':populateFiles','POST',{'files':paths})
+    base='/upload/'+name+'/files'
+    needed=set(result.get('uploadRequiredHashes',[]))
+    ok(needed<=blobs.keys() and (not needed or result['uploadUrl']=='https://'+UP+base),'unexpected upload request')
+    for digest in needed:
+        request(UP,base+'/'+digest,'POST',blobs[digest],headers={'Content-Type':'application/octet-stream'})
+    final=fb(name+'?updateMask=status','PATCH',{'status':'FINALIZED'})
+    ok(final['status']=='FINALIZED' and files(name)==paths,'Hosting file verification')
+    log('PASS candidate manifest verified before release')
+    return name
+
+def runtime():
+    prior.iam()
+    digest=prior.pinned()
+    ok(prior.inspect(prior.read(),digest)=='attached','private service attachment')
+    prior.private()
+    network.audit()
+    ok(c.cloud('secrets','versions','describe','1','--secret='+SECRET)['state']=='ENABLED','Turnstile version')
+    return digest
+def service():return request(RUN,TARGET,missing=True)
+def owns(s):
+    ok(s and s['name'] in [TARGET[4:],TARGET[4:].replace(P,N)] and s.get('labels',{}).get(MARK)=='synthetic','unexpected service')
+def grants():
+    return c.cloud('run','services','get-iam-policy',S,c.REGION_ARG).get('bindings',[])
+def public(enable):
+    owns(service())
+    before=grants()
+    grant={'role':'roles/run.invoker','members':['allUsers']}
+    if not enable and not before:
+        log('PASS no direct QA service invoker grants')
+        return
+    ok(before==([] if enable else [grant]),'unexpected service policy')
+    c.cloud('run','services',('add' if enable else 'remove')+'-iam-policy-binding',S,c.REGION_ARG,
+            '--member=allUsers','--role=roles/run.invoker')
+    ok(grants()==([grant] if enable else []),'verify service invoker')
+    log('PASS QA invocation', 'open for supervised check' if enable else 'restricted again')
+def close():
+    if service():
+        public(False)
+        s=service()
+        owns(s)
+        ok(not s.get('invokerIamDisabled'),'check service IAM enforcement')
+        for _ in range(15):
+            status,_,raw=request(s['uri'][8:],ENDPOINT)
+            if status in (401,403) and b'"delivery":false' not in raw:
+                log('PASS unauthenticated access denied after cleanup')
+                return
+            time.sleep(4)
+        raise c.Stop('review invocation after IAM propagation')
+    else:log('QA service absent')
+def create(digest,code,end):
+    env=[{'name':k,'value':v} for k,v in [('GCLOUD_PROJECT',P),('MBD_MODE','qa-only'),('MBD_SHA',sha(code.encode())),('MBD_END',str(end))]]+[prior.secret(SECRET)]
+    container={'image':digest,'command':['node'],'args':['-e',load('qa.cjs').decode()],'env':env,
+      'resources':{'limits':{'cpu':'1','memory':'512Mi'},'cpuIdle':True}}
+    t={'serviceAccount':c.RUNTIME,'scaling':{'minInstanceCount':0,'maxInstanceCount':1},
+       'maxInstanceRequestConcurrency':1,'timeout':'30s','containers':[container],'vpcAccess':prior.VPC}
+    data={'labels':{MARK:'synthetic'},'ingress':'INGRESS_TRAFFIC_ALL','template':t}
+    op=request(RUN,COL+'?serviceId='+S,'POST',data)
+    name=op['name']
+    ok(re.fullmatch('projects/('+P+'|'+N+')/locations/'+R+'/operations/[a-zA-Z0-9_.-]+',name),'operation ID')
+    for _ in range(72):
+        if op.get('done'):break
+        time.sleep(5)
+        op=request(RUN,'/v2/'+name)
+    ok(op.get('done') and not op.get('error'),'check QA service creation')
+    s=service()
+    owns(s)
+    ok(not s.get('invokerIamDisabled') and not grants() and s['terminalCondition']['state']=='CONDITION_SUCCEEDED','new service IAM')
+    t=s['template']
+    ok(t['serviceAccount']==c.RUNTIME and len(t['containers'])==1 and not t.get('volumes') and
+        not t['scaling'].get('minInstanceCount') and t['scaling']['maxInstanceCount']==1 and
+        t['maxInstanceRequestConcurrency']==1 and t['timeout']=='30s','QA scaling')
+    a=t['containers'][0]
+    ok(all(a[k]==container[k] for k in ['image','args','command']),'QA image')
+    actual={x['name']:x for x in a['env']}
+    ok(len(actual)==len(env)==len(a['env']) and all(actual[e['name']]==e for e in env[:-1]),'QA variables')
+    sec=actual[SECRET]['valueSource']['secretKeyRef']
+    ok(prior.ref(sec['secret'],SECRET) and str(sec['version'])=='1','Turnstile binding')
+    v=t['vpcAccess']
+    ok(v['egress']=='ALL_TRAFFIC' and len(v['networkInterfaces'])==1,'QA routing')
+    i=v['networkInterfaces'][0]
+    ok(i['network'].split('/')[-1]==network.net and i['subnetwork'].split('/')[-1]==network.sub,'QA subnet')
+    ok(s['uri'].startswith('https://'+S+'-'),'QA host')
+    host=s['uri'][8:]
+    ok(request(host,ENDPOINT)[0] in (401,403),'anonymous access before opening')
+    log('PASS separate QA service, attached NAT configuration, Turnstile only')
+    return host
+
+def negative(host,code):
+    def post(content,key,origin='https://'+WEB):
+        status,_,raw=request(host,ENDPOINT,'POST',content,headers={'Origin':origin,'X-MBD-Test':key,'Content-Type':'application/json'})
+        return status,raw
+    for _ in range(12):
+        status,body=post(b'{}','invalid')
+        if status==403 and b'"delivery":false' in body:break
+        time.sleep(4)
+    else:raise c.Stop('QA gate not reachable '+str(status))
+    for payload,origin,expected in [(b'{}','https://invalid.example',403),
+         (b'{"email":"qa@example.invalid","consent":false}','https://'+WEB,400),
+         (b'{"email":"qa@example.invalid","consent":true}','https://'+WEB,403),
+         (b'{"email":"other@example.invalid","consent":true}','https://'+WEB,400)]:
+        status,body=post(payload,code,origin)
+        ok(status==expected and json.loads(body)=={'status':'unavailable','delivery':False},'negative check '+str(status))
+    log('PASS denied missing invitation, wrong origin, missing consent, missing proof and other address')
+def checksite():
+    for _ in range(10):
+        status,h,raw=request(WEB,'/?check=020f6')
+        if h.get('content-encoding')=='gzip':raw=gzip.decompress(raw)
+        if status==200 and TAG in raw and 'noindex' in h.get('x-robots-tag','') and b'https://wa.me/601128194900?' in raw:break
+        time.sleep(3)
+    else:raise c.Stop('staging home verification')
+    status,h,data=request(WEB,ASSET)
+    if h.get('content-encoding')=='gzip':data=gzip.decompress(data)
+    ok(status==200 and data==load('client.js'),'client file')
+def main(mode):
+    ok(mode in ('audit','apply','close','rollback'),'mode')
+    log('PHASE1-020F.6',mode,P,R,'No email delivery')
+    if mode in ('close','rollback'):
+        ok(c.cli('config','get-value','project')==P and str(c.cloud('projects','describe',P)['projectNumber'])==N,'project')
+        close()
+        if mode=='rollback':restore()
+        return
+    digest=runtime()
+    server=service()
+    if mode=='audit':
+        log('QA service exists',bool(server),'Hosting QA active',current()[1].startswith(PREFIX))
+        if server:
+            owns(server)
+            log('Public invoker',any('allUsers' in b['members'] for b in grants()))
+        return
+    ok(sys.stdin.isatty() and sys.stdout.isatty(),'run interactively without redirecting output')
+    ok(server is None,'QA service already exists. Run audit before further changes.')
+    args=baseline()
+    old=args[0]
+    candidate=stage(*args)
+    code=secrets.token_hex(32)
+    end=int((time.time()+1800)*1000)
+    host=create(digest,code,end)
+    published=False
+    try:
+        public(True)
+        negative(host,code)
+        ok(current()[0]==old,'concurrent release')
+        release(candidate,PREFIX+old.split('/')[-1])
+        published=True
+        checksite()
+        negative(WEB,code)
+        ok(current()[0]==candidate,'unexpected active version')
+        prior.private()
+        remaining=min(900,int(end/1000-time.time()-20))
+        ok(remaining>=120,'invitation window too short')
+        log('READY. Keep this terminal open. Private link below. Do not share or screenshot it.')
+        log('https://'+WEB+'/#qa-020f6='+code)
+        log('Check consent and click Notify me once. After checking the result, return here.')
+        log('Press Enter to close public access. Waiting up to',remaining,'seconds.')
+        if select.select([sys.stdin],[],[],remaining)[0]:sys.stdin.readline()
+        log('Closing the QA window. Please wait for the final status.')
+    except BaseException:
+        if published:log('Post-release interruption. Checking rollback.')
+        raise
+    finally:
+        failed=sys.exc_info()[0] is not None
+        close()
+        if failed and published and current()[0]==candidate:restore()
+    log('DONE QA service restricted. Staging footer disabled for ordinary visitors. No email sent.')
+    log('Report the inline result separately. Browser success is not inferred by this script.')
+if __name__=='__main__':
+    try:main(sys.argv[1] if len(sys.argv)==2 else 'audit' if len(sys.argv)==1 else '')
+    except (Exception,KeyboardInterrupt) as e:
+        log('HOLD',str(e) if isinstance(e,(network.Hold,c.Stop)) else type(e).__name__+' at step '+str(__import__('traceback').extract_tb(e.__traceback__)[-1].lineno))
+        log('If interrupted during access, use python3 ~/mbd-020f6.zip close')
+        log('For status use python3 ~/mbd-020f6.zip audit')
+        sys.exit(1)
