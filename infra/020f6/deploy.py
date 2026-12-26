@@ -177,16 +177,27 @@ def owns(s):
     ok(s and s['name'] in [TARGET[4:],TARGET[4:].replace(P,N)] and s.get('labels',{}).get(MARK)=='synthetic','unexpected service')
 def grants():
     return c.cloud('run','services','get-iam-policy',S,c.REGION_ARG).get('bindings',[])
-def public(enable):
-    owns(service())
+def public(enable,etag=None):
+    s=service()
+    owns(s)
+    if enable:
+        ok(etag and s.get('etag')==etag and not s.get('invokerIamDisabled') and
+           not s.get('reconciling'),'QA revision changed before opening')
     before=grants()
     grant={'role':'roles/run.invoker','members':['allUsers']}
     if not enable and not before:
         log('PASS no direct QA service invoker grants')
         return
     ok(before==([] if enable else [grant]),'unexpected service policy')
-    c.cloud('run','services',('add' if enable else 'remove')+'-iam-policy-binding',S,c.REGION_ARG,
-            '--member=allUsers','--role=roles/run.invoker')
+    # checks.cli stays read-only. This dedicated writer has one fixed service and binding.
+    ok((P,N,R,S)==('mybizdigital-staging','421680894014','asia-southeast1','mbd-newsletter-020f')
+       and type(enable) is bool,'staging invoker scope')
+    action='add-iam-policy-binding' if enable else 'remove-iam-policy-binding'
+    result=subprocess.run(['gcloud','run','services',action,S,'--region='+R,'--project='+P,
+        '--member=allUsers','--role=roles/run.invoker','--quiet','--format=json'],
+        capture_output=True,stdin=subprocess.DEVNULL,timeout=120)
+    if result.returncode:
+        raise c.Stop('QA '+action+' failed: '+diagnostic(json.dumps({'error':{'message':result.stderr.decode(errors='replace')}})))
     ok(grants()==([grant] if enable else []),'verify service invoker')
     log('PASS QA invocation', 'open for supervised check' if enable else 'restricted again')
 def close():
@@ -203,33 +214,48 @@ def close():
             time.sleep(4)
         raise c.Stop('review invocation after IAM propagation')
     else:log('QA service absent')
-def create(digest,code,end):
-    env=[{'name':k,'value':v} for k,v in [('GCLOUD_PROJECT',P),('MBD_MODE','qa-only'),('MBD_SHA',sha(code.encode())),('MBD_END',str(end))]]+[prior.secret(SECRET)]
-    container={'image':digest,'command':['node'],'args':['-e',load('qa.cjs').decode()],'env':env,
-      'resources':{'limits':{'cpu':'1','memory':'512Mi'},'cpuIdle':True}}
-    t={'serviceAccount':c.RUNTIME,'scaling':{'minInstanceCount':0,'maxInstanceCount':1},
-       'maxInstanceRequestConcurrency':1,'timeout':'30s','containers':[container],'vpcAccess':prior.VPC}
-    data={'labels':{MARK:'synthetic'},'ingress':'INGRESS_TRAFFIC_ALL','template':t}
-    op=request(RUN,COL+'?serviceId='+S,'POST',data)
-    name=op['name']
-    ok(re.fullmatch('projects/('+P+'|'+N+')/locations/'+R+'/operations/[a-zA-Z0-9_.-]+',name),'operation ID')
-    for _ in range(72):
-        if op.get('done'):break
-        time.sleep(5)
-        op=request(RUN,'/v2/'+name)
-    ok(op.get('done'),'QA service operation pending')
-    if op.get('error'):raise c.Stop('QA service creation '+diagnostic(json.dumps(op)))
-    s=service()
+def candidate_version(old,cfg,paths,blobs):
+    # Reuse only an exact, finalized version. Do not re-upload or select simply by recency.
+    response=fb(SITE+'/versions?pageSize=20')
+    for item in response.get('versions',[]):
+        if item.get('status')!='FINALIZED' or item.get('name')==old:continue
+        name=version(item['name'])
+        if int(item.get('fileCount',len(paths)))!=len(paths):continue
+        info=fb(name)
+        if info.get('status')!='FINALIZED' or info.get('config')!=cfg:continue
+        if files(name)==paths:
+            log('PASS reusing finalized staging candidate with exact configuration and files')
+            return name
+    log('No exact candidate. Rebuilding the unpublished draft from the verified baseline.')
+    name=stage(old,cfg,paths,blobs)
+    finalize(name,old,cfg,paths)
+    return name
+
+def validate(s,digest,expected=None):
     owns(s)
+    ok(s.get('etag') and not s.get('reconciling') and not s.get('defaultUriDisabled') and
+       s.get('ingress')=='INGRESS_TRAFFIC_ALL','QA service state')
+    ts=s['trafficStatuses']
+    rev=s['latestReadyRevision'].split('/')[-1]
+    ok(rev.startswith(S+'-') and rev==s['latestCreatedRevision'].split('/')[-1] and
+       len(ts)==1 and ts[0]['percent']==100 and not ts[0].get('tag') and
+       ts[0].get('revision',rev).split('/')[-1]==rev and len(s['traffic'])==1 and
+       s['traffic'][0]['type']=='TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST','QA traffic drift')
     ok(not s.get('invokerIamDisabled') and not grants() and s['terminalCondition']['state']=='CONDITION_SUCCEEDED','new service IAM')
     t=s['template']
     ok(t['serviceAccount']==c.RUNTIME and len(t['containers'])==1 and not t.get('volumes') and
         not t['scaling'].get('minInstanceCount') and t['scaling']['maxInstanceCount']==1 and
         t['maxInstanceRequestConcurrency']==1 and t['timeout']=='30s','QA scaling')
     a=t['containers'][0]
-    ok(all(a[k]==container[k] for k in ['image','args','command']),'QA image')
+    ok(a['image']==digest and a.get('command')==['node'] and
+       a.get('args')==['-e',load('qa.cjs').decode()],'QA image or command drift')
     actual={x['name']:x for x in a['env']}
-    ok(len(actual)==len(env)==len(a['env']) and all(actual[e['name']]==e for e in env[:-1]),'QA variables')
+    ok(set(actual)=={'GCLOUD_PROJECT','MBD_MODE','MBD_SHA','MBD_END',SECRET} and len(a['env'])==5
+       and actual['GCLOUD_PROJECT']['value']==P and actual['MBD_MODE']['value']=='qa-only'
+       and re.fullmatch('[0-9a-f]{64}',actual['MBD_SHA']['value']) and actual['MBD_END']['value'].isdigit(),
+       'QA variables')
+    if expected:
+        ok(all(actual[k]['value']==val for k,val in expected.items()),'QA invitation update')
     sec=actual[SECRET]['valueSource']['secretKeyRef']
     ok(prior.ref(sec['secret'],SECRET) and str(sec['version'])=='1','Turnstile binding')
     v=t['vpcAccess']
@@ -239,8 +265,30 @@ def create(digest,code,end):
     ok(s['uri'].startswith('https://'+S+'-'),'QA host')
     host=s['uri'][8:]
     ok(request(host,ENDPOINT)[0] in (401,403),'anonymous access before opening')
-    log('PASS separate QA service, attached NAT configuration, Turnstile only')
+    log('PASS existing private QA service, routing, pinned image and Turnstile-only binding')
     return host
+
+def refresh(digest,code,end):
+    s=service()
+    validate(s,digest)
+    t=copy.deepcopy(s['template'])
+    t.pop('revision',None)
+    values={'MBD_SHA':sha(code.encode()),'MBD_END':str(end)}
+    for item in t['containers'][0]['env']:
+        if item['name'] in values:item['value']=values[item['name']]
+    log('Refreshing the invitation on the existing private QA service')
+    op=request(RUN,TARGET+'?updateMask=template','PATCH',{'etag':s['etag'],'name':s['name'],'template':t})
+    name=op['name']
+    ok(re.fullmatch('projects/('+P+'|'+N+')/locations/'+R+'/operations/[a-zA-Z0-9_.-]+',name),'operation ID')
+    for _ in range(72):
+        if op.get('done'):break
+        time.sleep(5)
+        op=request(RUN,'/v2/'+name)
+    ok(op.get('done'),'QA service operation pending')
+    if op.get('error'):raise c.Stop('QA service refresh '+diagnostic(json.dumps(op)))
+    ready=service()
+    host=validate(ready,digest,values)
+    return host,ready['etag']
 
 def negative(host,code):
     def post(content,key,origin='https://'+WEB):
@@ -270,7 +318,7 @@ def checksite():
     ok(status==200 and data==load('client.js'),'client file')
 def main(mode):
     ok(mode in ('audit','apply','close','rollback'),'mode')
-    log('PHASE1-020F.6 v2',mode,P,R,'No email delivery')
+    log('PHASE1-020F.6 v3',mode,P,R,'No email delivery')
     if mode in ('close','rollback'):
         ok(c.cli('config','get-value','project')==P and str(c.cloud('projects','describe',P)['projectNumber'])==N,'project')
         close()
@@ -285,18 +333,20 @@ def main(mode):
             log('Public invoker',any('allUsers' in b['members'] for b in grants()))
         return
     ok(sys.stdin.isatty() and sys.stdout.isatty(),'run interactively without redirecting output')
-    ok(server is None,'QA service already exists. Run audit before further changes.')
+    ok(server is not None,'expected existing 020F.6 QA service')
+    validate(server,digest)
     args=baseline()
     old=args[0]
-    candidate=stage(*args)
+    candidate=candidate_version(*args)
     code=secrets.token_hex(32)
     end=int((time.time()+1800)*1000)
-    host=create(digest,code,end)
-    finalize(candidate,old,args[1],args[2])
+    ok(current()[0]==old,'staging changed before refresh')
+    host,expected_etag=refresh(digest,code,end)
+    ok(current()[0]==old and service()['etag']==expected_etag,'concurrent staging change')
     published=False
     attempted=False
     try:
-        public(True)
+        public(True,expected_etag)
         negative(host,code)
         ok(current()[0]==old,'concurrent release')
         attempted=True
@@ -328,6 +378,6 @@ if __name__=='__main__':
     try:main(sys.argv[1] if len(sys.argv)==2 else 'audit' if len(sys.argv)==1 else '')
     except (Exception,KeyboardInterrupt) as e:
         log('HOLD',str(e) if isinstance(e,(network.Hold,c.Stop)) else type(e).__name__+' at step '+str(__import__('traceback').extract_tb(e.__traceback__)[-1].lineno))
-        log('If interrupted during access, use python3 ~/mbd-020f6-v2.zip close')
-        log('For status use python3 ~/mbd-020f6-v2.zip audit')
+        log('If interrupted during access, use python3 ~/mbd-020f6-v3.zip close')
+        log('For status use python3 ~/mbd-020f6-v3.zip audit')
         sys.exit(1)
