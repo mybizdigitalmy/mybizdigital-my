@@ -22,3 +22,8 @@ dist-020f/
 # Local PHASE1-021 output
 /dist-021/
 /manifest-021.json
+
+# Private 021A build and local stores
+/dist-021a/
+*.sqlite3*
+__pycache__/
