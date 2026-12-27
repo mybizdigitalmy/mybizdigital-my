@@ -18,3 +18,7 @@ dist-020f/
 .firebase/
 *-debug*.log
 .secret.local
+
+# Local PHASE1-021 output
+/dist-021/
+/manifest-021.json
