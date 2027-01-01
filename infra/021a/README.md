@@ -1,3 +1,7 @@
+# PHASE1-021B • Website refinements
+
+Use Start.cmd and Review.cmd from this extracted folder. Stop the previous local server first. Existing local records are retained. Only use sample data. The private dashboard is a separate future project.
+
 # MyBizDigital • 021A
 Local application testing only. Use sample data and a text PDF. The website saves real records on this computer, separate from Firebase. Nothing is emailed. This is not a public link.
 
