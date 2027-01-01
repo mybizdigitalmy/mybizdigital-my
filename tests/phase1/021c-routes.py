@@ -11,14 +11,15 @@ class Silent(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
-qa = sys.argv[1:]==["--022"]
-root=Path("dist-022" if qa else "dist-021c")
+prod = sys.argv[1:]==['--023']
+qa = prod or sys.argv[1:]==['--022']
+root=Path('dist-023' if prod else 'dist-022' if qa else "dist-021c")
 old=Path('dist-021a/site')
 held=['/careers','/affiliate','/careers/','/affiliate/','/api/applications','/api/referrals/MBD-A111111111111']
 held+=['/'+p.relative_to(old).as_posix() for folder in ['careers','affiliate']
        for p in (old/folder).rglob('*') if p.is_file()]
 held+=['/assets/'+f for f in ('intake.js','apply.js','apply.css','choices.js')]
-config=json.loads(Path("firebase.022.generated.json" if qa else "firebase.021c.json").read_text())['hosting']
+config=json.loads(Path('firebase.023.generated.json' if prod else 'firebase.022.generated.json' if qa else "firebase.021c.json").read_text())['hosting']
 assert config['public']==str(root) and [r['source'] for r in config['rewrites']]==['/api/newsletter']
 assert not config.get('redirects')
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Silent,directory=str(root))) as srv:
