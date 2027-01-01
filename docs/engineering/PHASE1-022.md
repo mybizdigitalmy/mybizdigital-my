@@ -8,9 +8,9 @@
 
 Branch feature/phase1-022-launch-qa. Base 51d72503bd395c1a680cb2a807ba19efc6903eb0. The build pins the 021C manifest. The 13 customer pages and the existing site script have changed. The 31 demo pages and all images and media remain intact. Keep Careers, Affiliate, referrals, dashboard, cart, HitPay and customer accounts off.
 
-Manifest SHA-256 949b0cffe6cff8e341d488afce8b5379dc3dc7933aae98124dda7075b1e8e4fa
+Manifest SHA-256 f6ce3352821acdaf37c11670b78c7d73022793467d113061371ab6c37a418ff8
 
-QA ZIP SHA-256 92e15cf810be6b2e2c4b33dd7fc90027a329451ad7b0845cdcdafaa6bfc72372
+QA ZIP SHA-256 40d5713ddd019896b9cf45a526ecb75b802ffb53235837fb9a9183cbb7633756
 
 Starting with a clean 021C build as specified in PHASE1-021C.md, run the following from the repository root. The test run used the archived 018A input checked by the 021 builder. A clean raw-source rebuild is still required for release.
 
@@ -40,8 +40,8 @@ Run without Python optimisation so assertions execute. A new output folder and Z
 ## Owner and compliance decisions before publication
 
 1. Review both language versions of Terms and Privacy. Both retain draft labels. Approve final text and actual effective dates. Replace obsolete draft references only after approval.
-2. Confirm the address authorised for publication, WhatsApp contact, payment methods, stock, delivery estimates and full amount including shipping, taxes and extras. Review the applicability and current enforcement of Malaysia's 2024 electronic trade rules for this catalogue and WhatsApp transaction model. Ensure required disclosures are available in Bahasa Malaysia where applicable. Do not publish a private home address by assumption.
-3. Confirm Pos Laju and DHL arrangements, programming cutoff, cancellation, change-of-mind eligibility, return shipping and refund method and timing. The current draft covers verified chip failures for five years from confirmed delivery, with domestic replacement shipping covered and international charges assessed separately. Confirm operational and supplier support. Preserve applicable statutory remedies.
+2. The owner has not authorised a public address. None was added. Review disclosure obligations and a lawful public business address option before launch. Payment methods confirmed for WhatsApp quotations are cash, QR, DuitNow and bank transfer. Confirm stock, delivery estimates and full amount including shipping, taxes and extras before acceptance. Review the applicability and current enforcement of Malaysia's 2024 electronic trade rules for this catalogue and WhatsApp transaction model. Ensure required disclosures are available in Bahasa Malaysia where applicable. Do not publish a private home address by assumption.
+3. The owner confirmed Pos Laju for Malaysia and DHL internationally. Confirm delivery timing, programming cutoff, cancellation, change-of-mind eligibility, return shipping and refund method and timing. The current draft covers verified chip failures for five years from confirmed delivery, with domestic replacement shipping covered and international charges assessed separately. Confirm operational and supplier support. Preserve applicable statutory remedies.
 4. The sample feedback is labelled illustrative. Retain that disclosure and avoid presenting it as verified. Substantiate price comparisons and any public endorsements.
 5. The English and BM privacy drafts now explain Google Fonts and browser-local demo entries. Confirm processor and transfer arrangements, record retention, access and correction handling and the marketing opt-out workflow. Verify email routing and actual unsubscribe behaviour.
 
