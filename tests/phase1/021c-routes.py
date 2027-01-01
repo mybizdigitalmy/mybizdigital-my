@@ -5,19 +5,20 @@ from pathlib import Path
 from threading import Thread
 from urllib.request import urlopen
 from urllib.error import HTTPError
-import json
+import json,sys
 
 class Silent(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
-root=Path('dist-021c')
+qa = sys.argv[1:]==["--022"]
+root=Path("dist-022" if qa else "dist-021c")
 old=Path('dist-021a/site')
 held=['/careers','/affiliate','/careers/','/affiliate/','/api/applications','/api/referrals/MBD-A111111111111']
 held+=['/'+p.relative_to(old).as_posix() for folder in ['careers','affiliate']
        for p in (old/folder).rglob('*') if p.is_file()]
 held+=['/assets/'+f for f in ('intake.js','apply.js','apply.css','choices.js')]
-config=json.loads(Path('firebase.021c.json').read_text())['hosting']
+config=json.loads(Path("firebase.022.generated.json" if qa else "firebase.021c.json").read_text())['hosting']
 assert config['public']==str(root) and [r['source'] for r in config['rewrites']]==['/api/newsletter']
 assert not config.get('redirects')
 with ThreadingHTTPServer(('127.0.0.1',0),partial(Silent,directory=str(root))) as srv:
