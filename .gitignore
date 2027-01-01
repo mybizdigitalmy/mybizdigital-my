@@ -31,3 +31,8 @@ __pycache__/
 # WhatsApp launch candidate
 /dist-021c/
 /manifest-021c.json
+
+# Reproducible 022 local QA outputs
+/dist-022/
+/manifest-022.json
+/firebase.022.generated.json
