@@ -50,6 +50,9 @@ def amend(n,s):
             'Google Fonts may receive technical requests when fonts load. Interactive business app demos can save entries in this browser. Use invented details only. Choose “Reset demo” to restore the sample records or clear site data in your browser. This site does not maintain a shopping cart.')
         s=one(s,'Laman ini tidak menyediakan troli beli-belah.',
             'Google Fonts mungkin menerima permintaan teknikal apabila fon dimuatkan. Demo aplikasi perniagaan interaktif boleh menyimpan entri dalam pelayar ini. Gunakan maklumat rekaan sahaja. Pilih “Reset demo” untuk memulihkan rekod contoh atau kosongkan data laman dalam pelayar anda. Laman ini tidak menyediakan troli beli-belah.')
+    if n=='order-support.html':
+        s=one(s,'Live online payment processing and automated order-history features remain pending launch and verification.',
+            'We accept cash, QR payments, DuitNow and bank transfers by arrangement after a WhatsApp quotation. Confirm the amount and payment method with our team. This website does not process payments.')
     if n=='terms-and-conditions.html':
         s=one(s,'Clear terms for MyBizDigital products, customer accounts, demonstrations and custom digital services.',
               'Terms for NFC Smart Stands, WhatsApp enquiries, demonstrations and custom digital services.')
@@ -57,8 +60,8 @@ def amend(n,s):
             '<p>Google Review, Facebook, Instagram and TikTok NFC stands are advertised at RM100 each. Tap a configured stand with a compatible phone to open the linked review page or profile. The Food Menu stand opens a digital menu or a table-specific ordering link.</p><p>The advertised <strong>Food Menu')
         s=one(s,'<p>Tawaran <strong>Food Menu',
             '<p>Harga promosi bagi setiap stand NFC Google Review, Facebook, Instagram dan TikTok ialah RM100. Sentuh stand yang telah diprogramkan dengan telefon yang serasi untuk membuka halaman ulasan atau profil yang dipautkan. Stand Food Menu membuka menu digital atau pautan pesanan mengikut meja.</p><p>Tawaran <strong>Food Menu')
-        s=one(s,'We do not collect payment on this site.', 'We do not collect payment on this site. Confirm the payment method and full amount in writing with us before accepting a quotation.')
-        s=one(s,'Kami tidak menerima bayaran di laman ini.', 'Kami tidak menerima bayaran di laman ini. Sahkan kaedah pembayaran dan jumlah penuh secara bertulis dengan kami sebelum menerima sebut harga.')
+        s=one(s,'We do not collect payment on this site.', 'We do not collect payment on this site. After a WhatsApp quotation, you can arrange payment by cash, QR code, DuitNow or bank transfer. Confirm the payment method and full amount in writing with us before accepting a quotation.')
+        s=one(s,'Kami tidak menerima bayaran di laman ini.', 'Kami tidak menerima bayaran di laman ini. Selepas menerima sebut harga melalui WhatsApp, anda boleh mengatur pembayaran secara tunai, melalui kod QR, DuitNow atau pindahan bank. Sahkan kaedah pembayaran dan jumlah penuh secara bertulis dengan kami sebelum menerima sebut harga.')
         for heading in ('14. Business contact','14. Hubungi perniagaan'):
             s=one(s,heading+'</h3>',heading+'</h3><p>MYBIZ DIGITAL SOLUTIONS · SSM 202603283464 (003903196-T) · WhatsApp +60 11-2819 4900</p>')
     def email(match):
