@@ -6,7 +6,10 @@ from urllib.parse import urlsplit
 from functools import partial
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path('scripts').resolve()))
-import qa022 as q
+if sys.argv[1:]==['--023']:
+    import qa023 as q
+else:
+    import qa022 as q
 
 files=q.fixtures()
 assert {p.relative_to(q.OUT).as_posix():p.read_bytes() for p in q.OUT.rglob('*') if p.is_file()}==files
