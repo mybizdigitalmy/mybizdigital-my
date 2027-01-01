@@ -4,10 +4,11 @@ from pathlib import Path
 from urllib.parse import urlsplit,unquote
 import os,json,subprocess,http.client
 import sys
-qa = sys.argv[1:]==['--022']
+prod = sys.argv[1:]==['--023']
+qa = prod or sys.argv[1:]==['--022']
 launch = qa or sys.argv[1:] == ['--021c']
-root=Path('dist-022' if qa else 'dist-021c' if launch else 'dist-021').resolve()
-origin='https://mybizdigital-staging.web.app'
+root=Path('dist-023' if prod else 'dist-022' if qa else 'dist-021c' if launch else 'dist-021').resolve()
+origin='https://mybizdigital.my' if prod else 'https://mybizdigital-staging.web.app'
 def intercept(route):
     req=route.request
     if req.url.startswith('https://challenges.cloudflare.com/turnstile/'):
@@ -32,7 +33,7 @@ def intercept(route):
     if f.is_dir():f=f/'index.html'
     if not f.resolve().is_relative_to(root) or not f.is_file():return route.abort()
     if qa and f.suffix=='.html':
-        headers={x['key']:x['value'] for x in json.loads(Path('firebase.022.generated.json').read_text())['hosting']['headers'][0]['headers']}
+        headers={x['key']:x['value'] for x in json.loads(Path('firebase.023.generated.json' if prod else 'firebase.022.generated.json').read_text())['hosting']['headers'][0]['headers']}
         return route.fulfill(path=f,headers=headers,content_type='text/html; charset=utf-8')
     return route.fulfill(path=f)
 def run(b):
@@ -123,6 +124,10 @@ def run(b):
     if launch:
         p.locator('[data-mbd-phase1-enquire]').first.click()
         assert 'Google Review NFC Stand' in p.evaluate('window.draft')
+    if prod:
+        assert field.is_disabled() and not errors,errors
+        print('PASS fallback, consent, challenge, local production POST and disabled file copy')
+        return
     field.fill('demo@example.invalid')
     check.check()
     button.click()
@@ -130,7 +135,7 @@ def run(b):
     assert not errors,errors
     print('PASS inactive service, consent, challenge recovery, keyboard POST to local adapter, file preview')
 errors=[];posts=[];sdk=[]
-proc=subprocess.Popen(['node','tests/phase1/021.test.mjs','serve'],stdout=subprocess.PIPE,text=True)
+proc=subprocess.Popen(['node','tests/phase1/023.test.mjs' if prod else 'tests/phase1/021.test.mjs','serve'],stdout=subprocess.PIPE,text=True)
 try:
     port=int(proc.stdout.readline())
     with sync_playwright() as pw:
