@@ -21,6 +21,11 @@ live=q.search_rehearsal(files)
 paths=sorted(n for n in files if q.public(n))
 urls=[e.text for e in q.ET.fromstring(live['sitemap.xml']).findall('.//{*}loc')]
 assert len(paths)==13 and urls==list(map(q.url,paths)) and b'Allow: /' in live['robots.txt']
+for page in ('terms-and-conditions.html','order-support.html'):
+    text=files[page].decode().lower()
+    assert all(word in text for word in ('cash','qr','duitnow','bank transfer','pos laju','dhl'))
+    if page=='terms-and-conditions.html':
+        assert all(word in text for word in ('tunai','kod qr','pindahan bank','waranti cip nfc 5 tahun'))
 for n,data in files.items():
     if n.endswith('.html'):
         assert b'noindex' in data
