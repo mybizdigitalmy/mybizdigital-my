@@ -27,3 +27,7 @@ dist-020f/
 /dist-021a/
 *.sqlite3*
 __pycache__/
+
+# WhatsApp launch candidate
+/dist-021c/
+/manifest-021c.json
