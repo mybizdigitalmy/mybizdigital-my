@@ -34,6 +34,13 @@ def validate(data):
             continue
         require(not re.search(r'[\x00-\x08\x0b-\x1f\x7f-\x9f]',value))
         if kind!='textarea':require('\n' not in value and '\t' not in value)
+        if item.get('picker'):
+            require(not re.search(r'[\u202a-\u202e\u2066-\u2069]',value))
+            parts=value.split('; ') if item['label'] in ('Languages spoken','Preferred sales territory') else [value]
+            require(len(parts)<=20 and len({v.casefold() for v in parts})==len(parts))
+            for part in parts:
+                require(part.strip()==part and 0<len(part)<= (202 if item['label']=='City and state' else 100)
+                        and any(c.isalnum() for c in part) and ';' not in part and part.casefold() not in ('other','other:'))
         if kind=='email':require(valid_email(value))
         if kind=='tel':require(re.fullmatch(r'\+?[0-9 ()-]{7,28}',value) and 7<=len(digits(value))<=15)
         if kind=='url':
