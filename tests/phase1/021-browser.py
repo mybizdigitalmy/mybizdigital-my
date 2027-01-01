@@ -4,8 +4,9 @@ from pathlib import Path
 from urllib.parse import urlsplit,unquote
 import os,json,subprocess,http.client
 import sys
-launch = sys.argv[1:] == ['--021c']
-root=Path('dist-021c' if launch else 'dist-021').resolve()
+qa = sys.argv[1:]==['--022']
+launch = qa or sys.argv[1:] == ['--021c']
+root=Path('dist-022' if qa else 'dist-021c' if launch else 'dist-021').resolve()
 origin='https://mybizdigital-staging.web.app'
 def intercept(route):
     req=route.request
@@ -30,12 +31,17 @@ def intercept(route):
     f=root/unquote(path.lstrip('/'))
     if f.is_dir():f=f/'index.html'
     if not f.resolve().is_relative_to(root) or not f.is_file():return route.abort()
+    if qa and f.suffix=='.html':
+        headers={x['key']:x['value'] for x in json.loads(Path('firebase.022.generated.json').read_text())['hosting']['headers'][0]['headers']}
+        return route.fulfill(path=f,headers=headers,content_type='text/html; charset=utf-8')
     return route.fulfill(path=f)
 def run(b):
     global ready
     ready=True
     p=b.new_page(reduced_motion='reduce',service_workers='block')
     p.set_default_timeout(6000)
+    if qa:
+        p.on('console',lambda m:errors.append(m.text[:170]) if 'content security policy' in m.text.lower() else None)
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.add_init_script("window.open=u=>window.draft=decodeURIComponent(u)")
     p.route('**/*',intercept)
