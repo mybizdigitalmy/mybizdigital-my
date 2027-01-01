@@ -11,8 +11,9 @@ class Doc(HTMLParser):
   for k in ['href','src','poster']:
    if k in a and a[k]:self.links.append((t,a[k]))
 import sys
-launch = sys.argv[1:] == ['--021c']
-root=Path('dist-021c' if launch else 'dist-021').resolve()
+qa = sys.argv[1:]==['--022']
+launch = qa or sys.argv[1:] == ['--021c']
+root=Path('dist-022' if qa else 'dist-021c' if launch else 'dist-021').resolve()
 docs={p:Doc(p) for p in root.rglob('*.html')}
 issues=[];total=0
 for p,d in docs.items():
@@ -41,7 +42,7 @@ print('PASS',wa,'WhatsApp links and all non-footer pages unchanged')
 if launch:
  import hashlib
  paths={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
- assert paths==json.loads(Path('manifest-021c.json').read_text()) and len(paths)==196
+ assert paths==json.loads(Path('manifest-022.json' if qa else 'manifest-021c.json').read_text()) and len(paths)==196
  assert not any(re.search(r'careers|affiliate|intake|apply|choices|referral|^api/|[.](py|zip|env|db|sqlite3)$',p,re.I) for p in paths)
  assert sum(n.startswith('blog/') and n.endswith('.html') for n in paths)==4
  assert sum(n.startswith(('apps/','demos/')) and n.endswith('.html') for n in paths)==31
