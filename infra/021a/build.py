@@ -56,6 +56,14 @@ for role,count in [('general',11),('field-sales',16),('web-developer',16),('saas
     assert len(fields)==count and all(f['label'] for f in fields),(role,len(fields))
     assert fields[1]['type']=='email' and fields[2]['type']=='tel'
     forms[role]=fields
+    for field in fields:
+        if field['label'] in ('City and state','Country','City','Languages spoken','Preferred sales territory','Availability for field visits'):
+            field['picker']=True
+    s=replace(s,'</head>','<link rel="stylesheet" href="/assets/apply.css">\n</head>')
+    # Keep the original controls in their original order for the 021A API.
+    s=replace(s,'<form ','<form data-labels="'+html.escape(json.dumps([f['label'] for f in fields],ensure_ascii=False))+'" ')
+    s=re.sub(r'<a (?=[^>]*href="[^"]*(?:terms|privacy)[^"]*")', '<a target="_blank" rel="noopener noreferrer" ',s)
+
     s=replace(s,'Check application →','Submit application →')
     s=replace(s,'<form ','<form data-role="'+role+'" method="post" ')
     s=re.sub('<p class="notice"><strong>Local preview only.*?</p>',
@@ -63,6 +71,8 @@ for role,count in [('general',11),('field-sales',16),('web-developer',16),('saas
     s=s.replace('Stays on this device','Private upload').replace('Enable JavaScript to check the preview.','Enable JavaScript to submit.').replace('Enable JavaScript to check the form locally.','Enable JavaScript to submit.')
     s=s.replace('Affiliate application preview','Affiliate application').replace('Preview the application requirements for MyBizDigital affiliates.','Apply to the MyBizDigital affiliate program.')
     s=replace(s,'src="application.js"' if aff else 'src="../preview.js"','src="/assets/intake.js"></script><script defer src="/'+('affiliate' if aff else 'careers')+'/application.js"')
+    prefix='<script src="/assets/choices.js" defer></script>\n<script src="/assets/apply.js" defer></script>'
+    s=replace(s,'<script defer src="/assets/intake.js">',prefix+'<script defer src="/assets/intake.js">')
     path.write_text(s)
 (out/'fields.json').write_text(json.dumps(forms,ensure_ascii=False,indent=2))
 for aff in (True,False):
@@ -88,7 +98,8 @@ for name in ('index','terms'):
     s=s.replace('Preview the application before the program opens.','Submit your application for review.').replace('Preview only. The program has not launched. No commissions are being recorded or paid.','Applications are reviewed manually. Applying does not guarantee approval or payment.')
     s=s.replace('When registration opens, MYBIZ','MYBIZ').replace('Apabila pendaftaran dibuka, MYBIZ','MYBIZ').replace('Once approved, you’ll receive a personal link and code at your registered email address.','Once approved, contact us with your application reference for your personal link and code.')
     p.write_text(s)
-shutil.copyfile(src/'intake.js',site/'assets/intake.js')
+for asset in ('intake.js','choices.js','apply.js','apply.css'):
+    shutil.copyfile(src/asset,site/'assets'/asset)
 shop=(site/'assets/phase1-site.js').read_text()
 shop=replace(shop,'  const openWhatsApp =', (src/'referral.js').read_text()+'\n  const openWhatsApp =')
 shop=replace(shop,'openWhatsApp(messageFor(product))','openWhatsApp(withReferral(messageFor(product)))')
@@ -96,7 +107,13 @@ shop=replace(shop,'const message = messageFor(active, true);','const message = w
 (site/'affiliate/shop-preview.js').unlink()
 (site/'affiliate/shop.js').write_text(shop)
 p=site/'index.html'
-p.write_text(replace(p.read_text(),'affiliate/shop-preview.js','affiliate/shop.js'))
+s=replace(p.read_text(),'affiliate/shop-preview.js','affiliate/shop.js')
+marker='<span class="mbd-example-label">Example</span>'
+assert s.count(marker)==60
+s=s.replace(marker,'<span class="mbd-marquee-stars" role="img" aria-label="Five stars, illustrative">★★★★★</span>')
+s=replace(s,'digital menus.</p>\n  </div>\n  <div class="mbd-marquee-window"',
+    'digital menus.<br><small style="font-size:13px;color:#545b65">Illustrative feedback and ratings for preview.</small></p>\n  </div>\n  <div class="mbd-marquee-window"')
+p.write_text(s)
 for p in site.rglob('*.html'):
     s=p.read_text()
     assert 'noindex' in s and not re.search(r'\b(7|seven)[ -]years?\b|\b(7|tujuh) tahun\b|Check application|Local preview only|sample application',s,re.I),p
