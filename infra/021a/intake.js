@@ -4,6 +4,7 @@
   const url='/api/applications';
   const opts={cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'};
   const active=new WeakSet();
+  const views=new WeakMap();
   const keys=new WeakMap();
   function challenge(form){
     if(local)return Promise.resolve('');
@@ -33,6 +34,9 @@
   }
   window.connectApplication=async form=>{
     const note=document.querySelector('[data-notice]');
+    const fields=[...form.querySelectorAll('input:not([type=file]),textarea,select')];
+    const ui=window.applicationUI(form,fields,local);
+    views.set(form,{fields,ui});
     try{
       if(!(local||stage)||window.top!==window)throw Error();
       const r=await fetch(url,{...opts,signal:AbortSignal.timeout(5000)});
@@ -46,7 +50,8 @@
     if(!active.has(form))return;
     active.delete(form);
     const note=form.querySelector('[role=status]');
-    const fields=[...form.querySelectorAll('input:not([type=file]),textarea,select')].map(x=>x.type==='checkbox'?x.checked:x.value.trim());
+    const {fields:original,ui}=views.get(form);
+    const fields=original.map(x=>x.type==='checkbox'?x.checked:x.value.trim());
     const file=form.querySelector('#cv')?.files[0];
     const controls=[...form.querySelectorAll('fieldset,button,input,textarea,select')];
     controls.forEach(el=>el.disabled=true);
@@ -68,10 +73,7 @@
       const data=await result.json();
       if(result.status===201 && /^MBD-[A-F0-9]{16}$/.test(data.reference)){
         saved=true;
-        form.reset();
-        form.querySelector('.selection')?.replaceChildren();
-        form.querySelector('button[type=submit]').textContent='Application submitted';
-        note.textContent=(local?'Application saved on this computer. ':'Application received. ')+'Reference '+data.reference+'. Keep this for your records.'+(form.dataset.role==='affiliate'?' Approval is pending.':'');
+        ui.receipt(data.reference,fields,file?.name);
       }else if(result.status===422)note.textContent='Please check your answers'+(file?' and use a readable, unencrypted PDF up to 5 MB without active content.':'.');
       else if(result.status===429)note.textContent='Too many requests. Please try again later.';
       else if(result.status===409)note.textContent='A recent submission already exists. Please contact us before applying again.';
@@ -79,7 +81,7 @@
     }catch{note.textContent='Saving could not be verified. Check your connection and retry here with the same details.';}
     finally{
       if(!saved){controls.forEach(el=>el.disabled=false);active.add(form);}
-      note.focus();
+      if(!saved)note.focus();
     }
   };
 })();
