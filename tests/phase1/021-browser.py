@@ -3,7 +3,9 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 import os,json,subprocess,http.client
-root=Path('dist-021').resolve()
+import sys
+launch = sys.argv[1:] == ['--021c']
+root=Path('dist-021c' if launch else 'dist-021').resolve()
 origin='https://mybizdigital-staging.web.app'
 def intercept(route):
     req=route.request
@@ -12,6 +14,9 @@ def intercept(route):
         return route.fulfill(content_type='text/javascript',body="""window.turnstile={render:(s,o)=>{if(window.fail){o['error-callback']()}else o.callback('test-token');return 1},remove:()=>{}}""")
     if not req.url.startswith(origin+'/'):return route.abort()
     path=urlsplit(req.url).path
+    if launch and path.startswith('/api/') and path != '/api/newsletter':
+        errors.append('Unexpected route '+path)
+        return route.abort()
     if path=='/api/newsletter':
         if not ready:return route.fulfill(status=403)
         headers={k:v for k,v in req.headers.items() if k in ('origin','content-type','x-turnstile-token')}
@@ -39,12 +44,16 @@ def run(b):
     button=p.locator('.mbd-f-subscribe-box button')
     note=p.locator('#newsletter-status')
     pages=sorted(x for x in root.rglob('*.html') if 'id="newsletter-status"' in x.read_text())
-    assert len(pages)==21
+    assert len(pages)==(13 if launch else 21)
     for i,path in enumerate(pages):
         width=[320,390,768,1024,1440][i%5]
         p.set_viewport_size({'width':width,'height':900})
         p.goto(origin+'/'+path.relative_to(root).as_posix(),wait_until='domcontentloaded')
         check.wait_for(state='attached')
+        if launch:
+            assert not p.locator('a[href*="careers"],a[href*="affiliate"]').count()
+            assert p.locator('#mbd-site-footer a[href*="blog/index.html"]').count()==1
+            assert p.locator('.mbd-phase1-whatsapp-float').get_attribute('href').startswith('https://wa.me/601128194900?text=')
         assert field.is_editable() and not check.is_checked(),path
         assert p.locator('.mbd-phase1-newsletter-consent a').evaluate('a=>a.href')==origin+'/privacy-policy.html'
         assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),path
@@ -52,12 +61,12 @@ def run(b):
             rect=item.bounding_box()
             assert rect and rect['x']>=-1 and rect['x']+rect['width']<=width+1,(path,rect)
     assert not sdk and not posts
-    print('PASS all 21 consent forms, privacy destinations and widths',flush=True)
+    print('PASS all',len(pages),'consent forms, privacy destinations and widths',flush=True)
     ready=False
     p.goto(origin+'/?newsletter=confirmed')
     assert field.is_disabled() and 'unavailable' in note.inner_text()
     ready=True
-    p.goto(origin+'/')
+    p.goto(origin+('/?ref=MBD-A111111111111' if launch else '/'))
     check.wait_for(state='attached')
     for w in [320,390,768,1024,1440]:
         p.set_viewport_size({'width':w,'height':900})
@@ -70,6 +79,24 @@ def run(b):
             assert draft.startswith('https://wa.me/601128194900?text=') and card.locator('.product-name').inner_text() in draft
             assert ('RM800' if i==4 else 'RM100') in draft
             assert ('10 NFC stands' if i==4 else 'Quantity of NFC stands: 1') in draft
+            if launch:
+                assert 'referral' not in draft.lower() and 'MBD-A' not in draft
+                card.locator('[data-mbd-phase1-details]').click()
+                p.locator('#mbd-business').fill('Trial Business')
+                if i!=4:p.locator('[data-phase1-qty="plus"]').click()
+                p.evaluate('window.draft=null')
+                p.locator('[data-phase1-whatsapp]').click()
+                configured=p.evaluate('window.draft')
+                assert configured.startswith('https://wa.me/601128194900?text=') and 'Trial Business' in configured
+                assert ('Option A' if i==4 else 'Quantity of NFC stands: 2.') in configured
+                assert 'referral' not in configured.lower() and 'MBD-A' not in configured
+                if i==4:
+                    p.locator('input[name="mbd-food-mode"][value="order"]').check()
+                    p.locator('#mbd-table-9').fill('https://example.invalid/10')
+                    p.locator('[data-phase1-whatsapp]').click()
+                    assert 'Table 10: https://example.invalid/10' in p.evaluate('window.draft')
+                p.keyboard.press('Escape')
+    if launch:print('PASS 25 product details drafts + 5 table ordering drafts without referrals')
     print('PASS 25 product drafts, no message sent',flush=True)
     field.fill('qa@example.invalid')
     button.click()
@@ -87,6 +114,9 @@ def run(b):
     p.unroute('**/*',intercept)
     p.route('https://**/*',lambda r:r.abort())
     p.goto((root/'index.html').as_uri())
+    if launch:
+        p.locator('[data-mbd-phase1-enquire]').first.click()
+        assert 'Google Review NFC Stand' in p.evaluate('window.draft')
     field.fill('demo@example.invalid')
     check.check()
     button.click()
