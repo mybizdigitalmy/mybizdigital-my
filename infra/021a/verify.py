@@ -80,6 +80,10 @@ def exercise(db):
             mem=io.BytesIO();pdf.write(mem);data['pdf']=base64.b64encode(mem.getvalue()).decode()
         if case=='size':data['pdf']='a'*7000000
         rejection(lambda:intake(db,key,data),422)
+    for bad in ('Tamil; Tamil','English; ; Tamil','Other:','A'*101,'A\u202eB'):
+        data=example('field-sales')
+        data['fields'][6]=bad
+        rejection(lambda:intake(db,key,data),422)
     data=example('affiliate')
     data['fields'][1]='concurrent@example.invalid'
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
@@ -113,20 +117,81 @@ def browser(db):
                 button=p.locator('form[data-role] button[type=submit]')
                 button.click()
                 assert not p.locator('form[data-role] [role=status]').inner_text().startswith('Application saved')
-                fields=p.locator('form[data-role] input:not([type=file]),form[data-role] select,form[data-role] textarea')
+                fields=p.locator('form[data-role] input:not([type=file],[role=combobox]),form[data-role] select,form[data-role] textarea')
+                def choice(name,text,manual=False):
+                    box=p.get_by_role('combobox',name=name,exact=True)
+                    box.click()
+                    if manual:
+                        box.fill('Missing')
+                        p.get_by_role('option',name='Other — enter manually',exact=True).click()
+                        box.fill(text)
+                        box.press('Enter')
+                    else:
+                        box.fill(text)
+                        box.press('ArrowDown')
+                        box.press('Enter')
+                if role=='general':
+                    choice('Country','India')
+                    choice('State or province (if applicable)','Tamil Nadu')
+                    choice('City or area','Chennai')
+                    choice('Country','Malaysia')
+                    assert p.get_by_role('combobox',name='City or area').input_value()==''
+                if role=='affiliate':
+                    p.get_by_role('button',name='Clear form').click()
+                    assert p.locator('#choice-0').input_value()==''
+                choice('State or Federal Territory','Kuala Lumpur')
+                choice('City or area','Setapak')
+                if role=='field-sales':
+                    choice('Languages spoken','Tamil')
+                    choice('Languages spoken','English')
+                    choice('Languages spoken','Japanese')
+                    p.get_by_role('button',name='Remove Japanese').click()
+                    choice('Preferred sales territory','Selangor')
+                    choice('Preferred sales territory','My district',True)
+                    choice('Availability for field visits','Weekdays')
                 for i,value in enumerate(example(role)['fields']):
                     el=fields.nth(i)
+                    if not el.is_visible():continue
                     if value is True:el.check()
                     elif FORMS[role][i]['type']=='select':el.select_option(label=value)
                     else:el.fill(value)
                 if role!='affiliate':
                     p.locator('#cv').set_input_files(dict(name='test.pdf',mimeType='application/pdf',buffer=raw))
                     p.get_by_text('Replace PDF',exact=True).wait_for()
+                def form_state():
+                    return p.locator('form[data-role]').evaluate("""f=>Array.from(f.elements).filter(x=>!x.closest('.picker-source')).map(x=>[x.value,x.checked,x.files?.length])""")
+                before=form_state()
+                links=p.locator('form[data-role] a[href]')
+                assert links.count()==(2 if role=='affiliate' else 1)
+                for i,link in enumerate(links.all()):
+                    link.click()
+                    p.locator('dialog[open] h1').wait_for()
+                    if i:
+                        assert p.locator('.policy-body').evaluate('x=>x.scrollTop')>0
+                        p.get_by_role('button',name='Close ×').click()
+                    else:p.keyboard.press('Escape')
+                    p.locator('dialog[open]').wait_for(state='hidden')
+                    assert form_state()==before
+                    assert link.evaluate('l=>document.activeElement===l')
+                if role=='general':
+                    p.route('**/api/applications',lambda r:r.fulfill(status=429,json={}),times=1)
+                    button.click()
+                    p.get_by_text('Too many requests.',exact=False).wait_for()
+                    assert form_state()==before
                 button.click()
                 note=p.locator('form[data-role] [role=status]')
                 try:p.get_by_text('Application saved on this computer.',exact=False).wait_for()
                 except Exception:
-                    print('FAILED',role,note.inner_text(),p.locator('form :invalid').count(),errors);raise
+                    print('FAILED',role,p.locator('body').inner_text()[:1500],p.locator('form :invalid').count(),errors);raise
+                assert not p.locator('form[data-role]').count()
+                p.locator('.receipt-summary summary').click()
+                ref=p.locator('.receipt-code').inner_text()
+                saved=db.atomic(lambda g,_:g('app-'+ref))
+                assert saved['role']==role
+                assert saved['fields'][3:5]==(['Kuala Lumpur','Setapak'] if role=='affiliate' else ['Setapak, Kuala Lumpur','Malaysia'])
+                if role=='field-sales':assert saved['fields'][5:8]==['Selangor; My district','Tamil; English','Weekdays'],saved['fields'][5:8]
+                assert 'Setapak' in p.locator('.receipt-summary').inner_text()
+                if role!='affiliate':assert 'test.pdf' in p.locator('.receipt-summary').inner_text()
                 assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 print('PASS browser',role,width,flush=True)
             assert len(db.applications())==5
@@ -134,6 +199,8 @@ def browser(db):
             code=decide(db,ref,'approved')['code']
             for param,good in [(code,True),('MBD-A000000000000',False),(code+'&ref='+code,False)]:
                 p.goto(url+'/?ref='+param+'#products')
+                assert p.locator('.mbd-marquee-stars').count()==p.locator('.mbd-marquee-card').count()==90
+                assert p.locator('.mbd-feedback-preview-note small').is_visible()
                 if good:p.get_by_text('will be included',exact=False).wait_for(state='attached')
                 for el in p.locator('[data-mbd-phase1-enquire]').all():
                     el.evaluate('e=>e.click()')
