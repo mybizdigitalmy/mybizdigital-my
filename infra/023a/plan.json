@@ -1,0 +1,22 @@
+{
+  "status": "review-only",
+  "projectId": "mybizdigital-production",
+  "displayName": "MyBizDigital-Production",
+  "initialPlan": "Spark",
+  "linkBilling": false,
+  "analytics": false,
+  "productionDeploy": false,
+  "dnsChange": false,
+  "futureService": {
+    "name": "mbd-newsletter-023",
+    "region": "asia-southeast1",
+    "runtimeAccount": "mbd-newsletter",
+    "billing": "request-based",
+    "minInstances": 0,
+    "maxInstances": 1,
+    "timeoutSeconds": 30,
+    "ingressAccess": "private",
+    "mode": "off",
+    "route": "/api/newsletter"
+  }
+}
