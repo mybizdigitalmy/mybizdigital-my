@@ -7,10 +7,14 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const plan = JSON.parse(read('config/production-plan.json')),
   service = plan.futureService;
 
-test('initial project plan is unbound and free, with paid activation held', () => {
+test('existing project only, no new billing link or release', () => {
   assert.equal(plan.status, 'review-only');
-  assert.equal(plan.projectId, 'mybizdigital-production');
-  assert.equal(plan.initialPlan, 'Spark');
+  assert.equal(plan.projectId, 'mybizdigital-staging');
+  assert.equal(plan.createProject, false);
+  assert.equal(plan.reuseExistingNetwork, true);
+  assert.equal(plan.customerOrigin, 'https://mybizdigital.my');
+  assert.deepEqual([plan.customerList, plan.testList], [3, 4]);
+  assert.equal(service.name, 'mbd-newsletter-023');
   for (const k of ['analytics', 'linkBilling', 'productionDeploy', 'dnsChange']) assert.equal(plan[k], false);
   assert.throws(() => read('.firebaserc'), { code: 'ENOENT' });
   assert.equal(service.mode, 'off');
@@ -66,9 +70,13 @@ test('proposed identity passes a simulated read-only startup, unrelated projects
   assert.equal(await prepare(env, fixture), null);
   assert.equal(calls.length, 0);
   env.MBD_MODE = 'verify';
+  for (const name of ['mbd-newsletter-020d', 'mbd-newsletter-020f']) {
+    await assert.rejects(prepare({ ...env, K_SERVICE: name }, fixture));
+  }
+  assert.equal(calls.length, 0);
   assert.equal(await prepare(env, fixture), null);
   assert.equal(calls.length, 4);
-  for (const suffix of ['staging', 'newsletter', 'authentication']) {
+  for (const suffix of ['production', 'prod', 'newsletter', 'authentication']) {
     await assert.rejects(prepare({ ...env, MBD_PROJECT: 'mybizdigital-' + suffix }, fixture));
   }
   assert.equal(calls.length, 4);

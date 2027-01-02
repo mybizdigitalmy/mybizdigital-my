@@ -31,7 +31,7 @@ export async function prepare(env, send = fetch, now = Date.now()) {
   if (
     !['verify', 'supervised', 'live'].includes(mode) ||
     env.K_SERVICE !== 'mbd-newsletter-023' ||
-    !/^mybizdigital-(?:prod|production)(?:-[a-z0-9]{1,8})?$/.test(project) ||
+    project !== 'mybizdigital-staging' ||
     ![brevo, secret, pepper].every((s) => typeof s === 'string' && /^[!-~]{32,}$/.test(s)) ||
     new Set([brevo, secret, pepper]).size !== 3 ||
     !/^0x[a-zA-Z0-9_-]{18,64}$/.test(sitekey) ||

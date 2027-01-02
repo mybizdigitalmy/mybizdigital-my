@@ -6,7 +6,7 @@
 
 The [approved website revision](https://github.com/mybizdigitalmy/mybizdigital-my/tree/fd902322784eb9f758c6f466386480c1efb6a22f) supplies the editable site and newsletter service. This branch packages those files directly. The [earlier project tree](https://github.com/mybizdigitalmy/mybizdigital-my/tree/2e31bab56e8f27f151791be025fcb3f2a01ecd0d) retains the historical builders, infrastructure procedures, engineering records and deferred application code. Keep those records when planning a future merge. Running the historical builders on this layout would reintroduce older assets.
 
-The package contains 202 website files, four service files and five configuration, guard and licence files. The public directory is always `site/`. The production plan remains a proposal. The review target has no project binding, the deployment guard is active, and the service defaults to off.
+The package contains 202 website files, four service files and five configuration, guard and licence files. The public directory is always `site/`. The owner chose to reuse the existing billed project. Only the review configuration has changed. The review target has no project binding, the deployment guard is active, and the service defaults to off.
 
 ## Verification
 
@@ -17,12 +17,26 @@ Run `python scripts/release.py` with assertions enabled. Review the manifest cha
 - The review applies `no-store` to every path including directory URLs. Before public release, review the media cache policy and require revalidation for mutable names. Verify actual headers on Hosting.
 - Review indexing remains disabled. An in-memory sitemap rehearsal covers 13 canonical URLs. Keep the 31 demo pages excluded. Change the global robots header, page metadata, robots file and sitemap together only in an approved public build.
 
+## Single-project launch decision
+
+Use the existing project `mybizdigital-staging` (421680894014) in Singapore. Treat this ID as production-sensitive from now on. No new project, billing link or second static IP is planned. The owner reported Hosting release `a5b1b688d81d3566` with successful staging email confirmation on list 4. Verify the current release again before any write. The original static fallback was `942fd302d409363a`.
+
+| Flow | Browser origin | Cloud Run service | Brevo list |
+| --- | --- | --- | --- |
+| Public test | https://mybizdigital-staging.web.app | mbd-newsletter-020f | 4 |
+| Customer candidate, disabled | https://mybizdigital.my | mbd-newsletter-023 | 3 |
+
 ## Next gates
 
-1. Record the current staging release ID and actual recovery procedure. Confirm the project, target and permissions before an authorised staging rehearsal. A local browser pass does not verify a hosted deployment. Keep the staging backend isolated from the proposed production service. The production browser client stays inactive on staging.
-2. Resolve the draft Terms and Privacy notices, effective dates, delivery estimates, refund process, applicable business disclosures and customer feedback labels. Preserve the five-year NFC chip warranty. Keep Careers, Affiliate, checkout and accounts disabled.
-3. Verify ownership and availability of a separate production environment. Project creation, billing, permissions, networking, credentials, service activation and real email tests require explicit approval. Follow the [newsletter verification plan](https://github.com/mybizdigitalmy/mybizdigital-my/blob/2e31bab56e8f27f151791be025fcb3f2a01ecd0d/docs/engineering/PHASE1-023.md) using the service under `services/newsletter/`.
-4. Require a separate public launch decision after hosted checks, including canonical domain, TLS, search controls, WhatsApp and double opt-in. Do not publish this review package or merge it wholesale into the original project.
+1. Confirm the current Hosting release, existing IAM grants, billing alerts, NAT address and recovery plan. The old staging scripts can change real infrastructure. Archive them after cutover and prevent their use against the customer release. Never run the old close action as a production rollback.
+2. Prepare the customer service privately with explicit approval. Reuse the existing network and existing outbound address. Verify production-specific secret bindings, separate quota key, least-privilege runtime access, Turnstile domain, list 3 and template 5. Rehearse cold starts with delayed network availability before public invocation. Check that real test contacts in list 4 cannot be silently enrolled. The current handler suppresses requests for existing contacts. Test customer signup with a fresh consenting address.
+3. Retire test access at cutover after approval. Leave list 4 intact and exclude it from customer campaigns. Do not copy test consent. Restrict the default Firebase URL and check it cannot initiate a customer subscription.
+4. Resolve draft Terms and Privacy notices, effective dates, delivery estimates, refund process, business disclosures and customer feedback labels. Preserve the five-year NFC chip warranty. Keep Careers, Affiliate, checkout and accounts disabled.
+5. Require a separate launch decision for public invocation, Hosting and DNS. Review canonical domain, TLS, search controls, WhatsApp messages, delivery and double opt-in. Record the approved commit and tag the launch revision.
+
+## Later development
+
+Branch from the tagged source. Use local emulators, synthetic contacts and offline email tests first. Hosting preview URLs may still call live services. Before testing payments, customer accounts or order writes in the cloud, provision a separate test project with sandbox credentials and synthetic records. Rebuild the configuration there without copying production secrets, customer data or live payment settings.
 
 ## Recovery
 

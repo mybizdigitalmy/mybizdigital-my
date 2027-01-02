@@ -206,10 +206,10 @@
     "services/newsletter/.dockerignore": "bceebbc126b2e6dcf0204f169349a902ebdb3b3b3271afee7caf6429a7067968",
     "services/newsletter/Dockerfile": "2e578e99a19da7e4803e15bc608774c03cb57b6be6cdb75976a5265ec2e829e9",
     "services/newsletter/limits.mjs": "269f7dec845ee39ac2718928560acce11fd2bef9c7a8c4bfafbda4516c472956",
-    "services/newsletter/server.mjs": "25b4a86353300ee5b1ec177d35954ef22d82ba13612f80eb9f427d82fc921ce1",
+    "services/newsletter/server.mjs": "715ff9beb025b2515e1ec9e864877163a8eafd5cc75eb94894ccf215d4bca6b4",
     "firebase.json": "903b75f968c8da5fd285d2caefa570579cdfd84be1801965c7103074d5cc0ce3",
     "netlify.toml": "50411d63edb03864c7790d8de5de751f98497087237d683f9ecc299738ea7c0e",
-    "config/production-plan.json": "9d8329ee13c107b729b262e77d5f47210e31efbe569dda58d8f7f1a3be4412f7",
+    "config/production-plan.json": "590b5cdcd26e6be7bd3c826fec7d38e1402d621ab89d7c130a94e120fb463c61",
     "scripts/block-deploy.mjs": "ce7d9cc329cc4adc11713a01b39e3e4334e524ba4611f4c86490cdd6d361044f",
     "LICENSE": "d2c21aaae7676a231d1dbbb9ba15c5ed79ac8f95a4f98296f83cb03fe503422c"
   }

@@ -34,10 +34,6 @@ def sources():
         [
             ("const host = 'mybizdigital.my'", f"const host = '{HOST}'"),
             ("mbd-newsletter-023", "mbd-newsletter-020f"),
-            (
-                "!/^mybizdigital-(?:prod|production)(?:-[a-z0-9]{1,8})?$/.test(project)",
-                "project !== 'mybizdigital-staging'",
-            ),
             ("contacts/lists/3", "contacts/lists/4"),
             ("list.id !== 3", "list.id !== 4 || list.folderId !== 1"),
             ("MyBizDigital Newsletter Subscribers", "MyBizDigital Staging DOI"),

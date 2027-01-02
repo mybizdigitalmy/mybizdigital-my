@@ -7,7 +7,7 @@ const origin = 'https://mybizdigital.my',
 const base = {
   K_SERVICE: 'mbd-newsletter-023',
   MBD_MODE: 'live',
-  MBD_PROJECT: 'mybizdigital-prod-fixture',
+  MBD_PROJECT: 'mybizdigital-staging',
   TURNSTILE_SITE_KEY: '0x' + 't'.repeat(22),
   TURNSTILE_SECRET: 'x'.repeat(36),
   BREVO_API_KEY: 'b'.repeat(44),
@@ -105,7 +105,7 @@ else {
   test('wrong deployment, expired supervision, missing key and wrong provider metadata fail closed', async (t) => {
     for (const override of [
       { K_SERVICE: 'mbd-newsletter-020f' },
-      { MBD_PROJECT: 'mybizdigital-staging' },
+      { MBD_PROJECT: 'mybizdigital-production' },
       { MBD_MODE: 'supervised' },
       { ...supervised(), TEST_END: '2000-01-01' },
       { TEST_RECIPIENT: email },
@@ -114,7 +114,7 @@ else {
     ])
       await assert.rejects(fixture(t, {}, override));
     for (const opts of [
-      { id: 'mybizdigital-staging' },
+      { id: 'mybizdigital-production' },
       { list: 4 },
       { template: { isActive: false } },
       { template: { htmlContent: '{{ doubleoptin }}' } },
