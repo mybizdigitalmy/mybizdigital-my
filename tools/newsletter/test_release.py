@@ -16,31 +16,53 @@ files = bundle["paths"] | {"/__/firebase/init.js": "a" * 64, "/__/firebase/init.
 cfg = {"headers": [{"glob": "**", "headers": bundle["headers"]}]}
 
 
-class Hosting:
-    active = old
+# Exercise the actual packaged Hosting guards, pagination and publish implementation.
+deploy = env["deploy"]
+active = old
+posts = []
+drift = False
 
-    def target(self):
-        pass
 
-    def api(self, name):
+def firebase(host, path, method="GET", body=None, token=None):
+    global active
+    assert host == deploy.API and token == "fixture"
+    assert path.startswith("/v1beta1/")
+    resource = path.removeprefix("/v1beta1/")
+    if method == "POST":
+        target = {b.SITE + "/releases?versionName=" + name: name for name in (new, old[0])}[
+            resource
+        ]
+        active = (target, body["message"])
+        posts.append(active)
+        return {}
+    assert method == "GET"
+    if resource == deploy.RESOURCE:
+        return {"name": resource, "defaultUrl": "https://" + b.WEB}
+    if resource == deploy.RESOURCE + "/customDomains":
+        return {}
+    if resource == b.SITE + "/releases?pageSize=1":
+        return {"releases": [{"version": {"name": active[0]}, "message": active[1]}]}
+    name = resource.split("/files?")[0]
+    assert name in (old[0], new)
+    if name == resource:
         return {
             "status": "FINALIZED",
             "config": cfg if name == old[0] else cfg | {"rewrites": [env["RULE"]]},
         }
+    inventory = files.copy()
+    if name == new:
+        inventory[env["ASSET"]] = "0" * 64 if drift else b.sha(env["JS"])
+    offset = int(resource.split("pageToken=")[1]) if "pageToken=" in resource else 0
+    result = {
+        "files": [{"path": k, "hash": v} for k, v in list(inventory.items())[offset : offset + 75]]
+    }
+    if offset + 75 < len(inventory):
+        result["nextPageToken"] = str(offset + 75)
+    return result
 
-    def inventory(self, name):
-        return files.copy() if name == old[0] else files | {env["ASSET"]: b.sha(env["JS"])}
 
-    def current(self):
-        return self.active
-
-    def publish(self, expected, name, label):
-        assert self.active == expected
-        self.active = (name, label)
-
-
-h = Hosting()
-env["resume"].Recovery = lambda: h
+deploy.request = firebase
+deploy.cloud = lambda *args: b.P if args[0] == "config" else "fixture"
 b.runtime = env["prior"].pinned = lambda: "digest"
 b.c.cli = lambda *a: "dummy"
 s = dict(
@@ -111,9 +133,9 @@ run("audit")
 run("apply")
 run("audit")
 run("apply")
-assert h.active[0] == new and grants
+assert active[0] == new and grants
 run("close")
-assert h.active == old and not grants
+assert active == old and not grants
 fail = True
 try:
     run("apply")
@@ -121,7 +143,24 @@ except b.c.Stop as e:
     assert "rejection check" in str(e)
 else:
     raise AssertionError()
-assert h.active == old and not grants
+assert active == old and not grants
 print(
     "PASS simulated activation, audit, repeated apply, close and rollback after failed HTTP probe"
 )
+
+assert posts == [(new, env["LABEL"]), old] * 2
+h = env["NewsletterHosting"]()
+for expected, name, label, drift in [
+    (old, new, "wrong label", False),
+    (old, "sites/other/versions/abc", env["LABEL"], False),
+    (old, new, env["LABEL"], True),
+    ((new, env["LABEL"]), old[0], old[1], False),
+]:
+    try:
+        h.publish(expected, name, label)
+    except (b.c.Stop, deploy.Stop):
+        pass
+    else:
+        raise AssertionError("unexpected publication")
+assert len(posts) == 4
+print("PASS real publisher blocked incorrect label, project, asset hash and stale release")

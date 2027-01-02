@@ -49,6 +49,24 @@ def candidate(h, name, config, paths):
     log("PASS exact newsletter rewrite, staging headers and 204 files")
 
 
+class NewsletterHosting(deploy.Hosting):
+    """Permit only the verified newsletter release and its exact inverse."""
+
+    inventory = resume.Recovery.inventory
+
+    def publish(self, expected, name, message):
+        target = (name, message)
+        if expected == ORIGINAL and message == LABEL:
+            newsletter = name
+        elif expected[1] == LABEL and target == ORIGINAL:
+            newsletter = expected[0]
+        else:
+            raise c.Stop("Unsupported newsletter release transition")
+        ok(deploy.version(newsletter) != ORIGINAL[0], "Expected a distinct newsletter release")
+        candidate(self, newsletter, *baseline(self))
+        super().publish(expected, name, message)
+
+
 def update(s, enable):
     ok(not b.grants(), "service must be private before revision change")
     template = copy.deepcopy(s["template"])
@@ -228,7 +246,7 @@ def close(h):
 
 def run(mode):
     ok(mode in ("audit", "apply", "close"), "use audit, apply or close")
-    h = resume.Recovery()
+    h = NewsletterHosting()
     h.target()
     if mode == "close":
         return close(h)
@@ -268,7 +286,7 @@ def run(mode):
         verify(b.service(), digest, True)
         log("DONE public staging signup active at https://" + WEB + "/ | Production unchanged")
     except BaseException:
-        log("Checking rollback. If disconnected run python3 ~/mbd-newsletter-v2.zip close")
+        log("Checking rollback. If disconnected run python3 ~/mbd-newsletter-v3.zip close")
         close(h)
         raise
 
@@ -278,5 +296,5 @@ if __name__ == "__main__":
         run(sys.argv[1] if len(sys.argv) == 2 else "audit")
     except BaseException as exc:
         log("HOLD", str(exc) if isinstance(exc, (c.Stop, deploy.Stop)) else type(exc).__name__)
-        log("Read-only status: python3 ~/mbd-newsletter-v2.zip audit")
+        log("Read-only status: python3 ~/mbd-newsletter-v3.zip audit")
         sys.exit(1)
