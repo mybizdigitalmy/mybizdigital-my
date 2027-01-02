@@ -7,6 +7,7 @@ import os, json, subprocess, http.client
 
 root = Path("site").resolve()
 origin = "https://mybizdigital.my"
+staging = "https://mybizdigital-staging.web.app"
 
 
 def intercept(route):
@@ -17,10 +18,10 @@ def intercept(route):
             content_type="text/javascript",
             body="""window.turnstile={render:(s,o)=>{if(window.fail){o['error-callback']()}else o.callback('test-token');return 1},remove:()=>{}}""",
         )
-    if not req.url.startswith(origin + "/"):
+    if not req.url.startswith((origin + "/", staging + "/")):
         return route.abort()
     path = urlsplit(req.url).path
-    if path.startswith("/api/") and path != "/api/newsletter":
+    if path.startswith("/api/") and (path != "/api/newsletter" or not req.url.startswith(origin + "/")):
         errors.append("Unexpected route " + path)
         return route.abort()
     if path == "/api/newsletter":
@@ -75,6 +76,10 @@ def run(b):
     note = p.locator("#newsletter-status")
     pages = sorted(x for x in root.rglob("*.html") if 'id="newsletter-status"' in x.read_text())
     assert len(pages) == 13
+    p.goto(staging + "/", wait_until="load")
+    assert field.is_disabled() and button.is_disabled()
+    assert not sdk and not posts and not errors, errors
+    print("PASS simulated staging origin keeps the production newsletter inactive")
     for i, path in enumerate(pages):
         width = [320, 390, 768, 1024, 1440][i % 5]
         p.set_viewport_size({"width": width, "height": 900})
@@ -102,7 +107,7 @@ def run(b):
     p.goto(origin + "/?newsletter=confirmed")
     assert field.is_disabled() and "unavailable" in note.inner_text()
     ready = True
-    p.goto(origin + ("/?ref=MBD-A111111111111"))
+    p.goto(origin + "/?ref=MBD-A111111111111")
     check.wait_for(state="attached")
     for w in [320, 390, 768, 1024, 1440]:
         p.set_viewport_size({"width": w, "height": 900})

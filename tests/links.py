@@ -37,7 +37,7 @@ for p, d in docs.items():
         )
         if file.is_dir():
             file = file / "index.html"
-        if not file.is_file() or (
+        if not file.is_relative_to(root) or not file.is_file() or (
             u.fragment and file in docs and unquote(u.fragment) not in docs[file].ids
         ):
             issues.append((str(p.relative_to(root)), tag, url))

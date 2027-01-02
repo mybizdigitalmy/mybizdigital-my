@@ -19,27 +19,20 @@ No build or credentials are needed. Local newsletter inputs stay disabled. Whats
 | `site/` | Editable HTML, styles, JavaScript, media, articles and demos |
 | `site/assets/` | Shared components, product gallery, enquiries and newsletter client |
 | `services/newsletter/` | Node.js HTTP service and request limits |
-| `config/` | Proposed production settings for offline review |
+| `config/` | Reviewed file inventory and proposed production settings |
 | `tests/` | Link, browser, hosting and service checks |
-| `scripts/` | Deployment guard |
+| `scripts/` | Local packaging and deployment guard |
 
 Keep public page paths stable. Use descriptive filenames for new modules and record release notes in Git. Retain protocol and storage identifiers until corresponding clients, server checks and stored records can be migrated together.
 
-## Verification
+## Build and verify
 
-Use Node.js 24 and Python 3.12 with Playwright and Chromium installed. Set the optional `CHROMIUM` environment variable for a custom browser executable.
+Use a clean checkout with Node.js 24, Python 3.12, Playwright for Python and Chromium. For a custom browser executable, set the `CHROMIUM` environment variable. Run the following command from the repository root.
 
 ```sh
-node --test tests/newsletter.test.mjs tests/hosting.test.mjs
-python tests/links.py
-python tests/website.py
-python tests/enquiries.py
+python scripts/release.py
 ```
 
-The browser tests intercept external traffic. The newsletter checks use simulated providers. These tests cannot verify live email delivery.
+The command checks files against the reviewed SHA-256 manifest, runs the tests on an isolated copy and verifies the resulting package. Successful runs put the same bytes under `build/<manifest-sha256>/`. Repeated runs verify any previous copy and stop on a mismatch. The build never publishes or contacts the newsletter provider.
 
-## Release boundaries
-
-This branch is a standalone review snapshot. It has no Firebase project binding. Hosting deployment is blocked, indexing is disabled and the newsletter service defaults to off. Keep credentials outside the repository.
-
-The source baseline is [2e31bab](https://github.com/mybizdigitalmy/mybizdigital-my/tree/2e31bab56e8f27f151791be025fcb3f2a01ecd0d). It retains the previous build pipeline, release records, infrastructure tools and deferred application workflows. Switch back to that revision for the original project layout. Do not merge this snapshot as a replacement for those tools. Reconcile the publishing pipeline, cache rules, newsletter integration and release checks in a separate reviewed change before launch.
+Use only the `site/` subdirectory as a web root. Keep server code, configuration and test fixtures out of Hosting. See the [release checklist](docs/release.md) for the review boundary and rollback steps.
