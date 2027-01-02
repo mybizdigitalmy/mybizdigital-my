@@ -32,3 +32,18 @@ If authorised to restore the previous staging release, use `python3 ~/mbd-stagin
 ## Browser acceptance after deployment
 
 Check the served version against the receipt. Inspect the mobile menu, all product galleries, demo tabs, FAQ, blog and footer on phone and desktop. Open a WhatsApp draft without sending it. Verify the product, price, quantity and recipient. Check that the newsletter input and button remain disabled. Record hosted verification separately from local testing.
+
+## Recover a stopped file comparison
+
+`resume.py` is for the original approved Cloud Shell ZIP with SHA-256 `ad1f621e9d88a92461bad855b853f5e664ac1f9c3c8648582fb52d2977982bae`. Preserve that archive in the Cloud Shell home folder. The helper reads the original files as data. It checks the active release and enumerates finalized versions, reading file lists in pages of 75. It checks the actual path and hash pairs independently of the number of requested uploads.
+
+From this directory, run these offline checks against the original archive and build the small helper.
+
+```sh
+python -B test_resume.py ../../build/mbd-staging.zip -v
+python -B -c "import resume; resume.package('../../build/mbd-resume.zip')"
+```
+
+Upload the helper beside the original ZIP. Use `python3 ~/mbd-resume.zip audit` for a read-only comparison or `python3 ~/mbd-resume.zip apply` to resume the approved staging release. Apply reuses an exact match. Otherwise it prepares one replacement draft in groups of 50 paths. Both paths require the reviewed headers, no backend rewrite, an unchanged staging baseline and all 202 matching files before publication. An existing matching release is verified without publishing again. Retain the original ZIP for the previously documented rollback procedure.
+
+If a comparison still fails, share only the summary and listed public file paths. A failure during hosted checks after a confirmed publication requires a read-only audit to establish the current state.
