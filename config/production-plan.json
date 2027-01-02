@@ -13,7 +13,7 @@
   "futureService": {
     "name": "mbd-newsletter-023",
     "region": "asia-southeast1",
-    "runtimeAccount": "mbd-newsletter",
+    "runtimeAccount": "mbd-newsletter-prod",
     "billing": "request-based",
     "minInstances": 0,
     "maxInstances": 1,

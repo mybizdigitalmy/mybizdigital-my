@@ -29,6 +29,7 @@ def sources():
     limits = (
         (directory / "limits.mjs").read_text().replace("footer-023-v1", "staging-newsletter-v1")
     )
+    limits = edit(limits, [("mbd-newsletter-prod@", "mbd-newsletter@")])
     server = edit(
         (directory / "server.mjs").read_text(),
         [

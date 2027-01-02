@@ -20,7 +20,7 @@ export async function identity(send, project) {
   const [id, sa] = await Promise.all(
     ['project/project-id', account + 'email'].map(async (path) => (await metadata(send, path)).text()),
   );
-  if (id !== project || sa !== 'mbd-newsletter@' + project + '.iam.gserviceaccount.com') fail();
+  if (id !== project || sa !== 'mbd-newsletter-prod@' + project + '.iam.gserviceaccount.com') fail();
 }
 export function limiter(send, project, pepper) {
   const root = 'projects/' + project + '/databases/(default)/documents';

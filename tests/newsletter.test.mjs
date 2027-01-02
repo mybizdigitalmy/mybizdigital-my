@@ -34,7 +34,7 @@ async function fixture(t, opts = {}, env = {}) {
       if (p.endsWith('/token')) return json({ access_token: 'test', token_type: 'Bearer' });
       return new Response(
         p.endsWith('/email')
-          ? 'mbd-newsletter@' + base.MBD_PROJECT + '.iam.gserviceaccount.com'
+          ? 'mbd-newsletter-prod@' + base.MBD_PROJECT + '.iam.gserviceaccount.com'
           : opts.id || base.MBD_PROJECT,
         { headers: { 'Metadata-Flavor': 'Google' } },
       );

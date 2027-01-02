@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as d:
             ("'https://mybizdigital.my'", repr("https://" + HOST)),
             ("hostname: 'mybizdigital.my'", "hostname: '" + HOST + "'"),
             ("K_SERVICE: 'mbd-newsletter-020f'", "K_SERVICE: 'wrong-service'"),
+            ("mbd-newsletter-prod@", "mbd-newsletter@"),
             ("mbd-newsletter-023", "mbd-newsletter-020f"),
             ("'newsletter-023'", "'staging-newsletter'"),
             ("contacts/lists/3", "contacts/lists/4"),
