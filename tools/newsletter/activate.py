@@ -1,6 +1,6 @@
 """Activate public double opt-in on the pinned Firebase staging release only."""
 
-import copy, gzip, json, secrets, sys, time
+import copy, gzip, json, re, secrets, sys, time
 import base as b
 import checks as c
 import deploy, prior, resume, revision
@@ -138,7 +138,9 @@ def ready(host, private=False):
         headers["Authorization"] = "Bearer " + c.cli(
             "auth", "print-identity-token", "--project=" + P
         )
-    for _ in range(24):
+    deadline = time.monotonic() + 130
+    last = None
+    while True:
         code, h, raw = b.request(host, ENDPOINT, headers=headers)
         if (
             code == 200
@@ -148,8 +150,31 @@ def ready(host, private=False):
         ):
             log("PASS staging service readiness, list 4 and template 5 startup checks")
             return
-        time.sleep(4)
-    raise c.Stop("newsletter readiness HTTP " + str(code))
+        reason = h.get("x-newsletter-check", "")
+        if not re.fullmatch(
+            r"configuration|identity|provider|(?:list|template)-(?:settings|link|connection|response|[1-5][0-9]{2})",
+            reason,
+        ):
+            reason = "HTTP " + str(code)
+        if reason != last:
+            log("Waiting for readiness", reason)
+            last = reason
+        if (
+            reason
+            in (
+                "configuration",
+                "list-settings",
+                "template-settings",
+                "template-link",
+                "list-401",
+                "template-401",
+                "list-403",
+                "template-403",
+            )
+            or time.monotonic() >= deadline
+        ):
+            raise c.Stop("newsletter check " + reason)
+        time.sleep(5)
 
 
 def smoke():
@@ -243,7 +268,7 @@ def run(mode):
         verify(b.service(), digest, True)
         log("DONE public staging signup active at https://" + WEB + "/ | Production unchanged")
     except BaseException:
-        log("Checking rollback. If disconnected run python3 ~/mbd-newsletter.zip close")
+        log("Checking rollback. If disconnected run python3 ~/mbd-newsletter-v2.zip close")
         close(h)
         raise
 
@@ -253,5 +278,5 @@ if __name__ == "__main__":
         run(sys.argv[1] if len(sys.argv) == 2 else "audit")
     except BaseException as exc:
         log("HOLD", str(exc) if isinstance(exc, (c.Stop, deploy.Stop)) else type(exc).__name__)
-        log("Read-only status: python3 ~/mbd-newsletter.zip audit")
+        log("Read-only status: python3 ~/mbd-newsletter-v2.zip audit")
         sys.exit(1)

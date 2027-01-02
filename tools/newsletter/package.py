@@ -55,7 +55,16 @@ def sources():
                 "I agree to receive a confirmation email via Brevo and join the staging test list only.",
             ),
             ("Confirm by email to subscribe.", "Test signup only. Confirm by email."),
-            ("timeout(12000)", "timeout(25000)"),
+            (
+                "const response = await fetch(route, { ...options, signal: AbortSignal.timeout(12000) });",
+                """const signal = AbortSignal.timeout(22000);
+    let response;
+    for (let i = 0; i < 3; i++) {
+      response = await fetch(route, { ...options, signal });
+      if (response.status !== 503 || response.headers.get('Retry-After') !== '4' || i === 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 4200));
+    }""",
+            ),
         ],
     )
     return limits, server, client
@@ -66,11 +75,42 @@ def runtime(limits, server):
     start = """const {createServer}=require('node:http');
 const {createHmac}=require('node:crypto');
 """
-    end = """prepare(process.env).then(runtime=>{
-      if(!runtime) throw Error();
-      server(runtime).listen(Number(process.env.PORT),'0.0.0.0');
-    }).catch(()=>{console.error('Newsletter readiness unavailable');process.exit(1)});
-"""
+    end = (HERE / "readiness.cjs").read_text()
+    server = edit(
+        server,
+        [
+            (
+                "prepare(env, send = fetch, now = Date.now())",
+                "prepare(env, send = fetch, now = Date.now(), stage = () => {})",
+            ),
+            (
+                "await identity(send, project);",
+                "stage('identity'); await identity(send, project); stage('provider');",
+            ),
+            (
+                "const r = await request(path);\n      if (r.status !== 200) fail();",
+                """const kind = path.startsWith('contacts/') ? 'list' : 'template';
+      const r = await request(path).catch(() => { stage(kind + '-connection'); fail(); });
+      if (r.status !== 200) {
+        stage(kind + '-' + (Number.isInteger(r.status) ? r.status : 'response'));
+        fail();
+      }""",
+            ),
+            ("  if (\n    list.id", "  stage('list-settings');\n  if (\n    list.id"),
+            (
+                "list.name !== 'MyBizDigital Staging DOI' ||",
+                """list.name !== 'MyBizDigital Staging DOI') fail();
+  stage('template-settings');
+  if (""",
+            ),
+            (
+                "tpl.sender?.email !== 'support@mybizdigital.my' ||",
+                """tpl.sender?.email !== 'support@mybizdigital.my') fail();
+  stage('template-link');
+  if (""",
+            ),
+        ],
+    )
     code = (
         limits
         + "\n"

@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as d:
         ],
     )
     (target / "runtime.cjs").write_text(
-        runtime(limits, server).split("prepare(process.env).then")[0]
+        runtime(limits, server).split("startNewsletter(process.env).listen")[0]
         + "\nexports.prepare=prepare;exports.server=server;"
     )
     (target / "tests/newsletter.test.mjs").write_text(spec)
