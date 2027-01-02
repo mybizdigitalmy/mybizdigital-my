@@ -105,7 +105,22 @@ def http(host, path, headers, body=None, method="GET"):
     return result(records[path]) if path in records else (404, b"")
 
 
-g["http"] = http
+class FixtureConnection:
+    def __init__(self, host, timeout):
+        self.host = host
+        assert timeout == 55
+
+    def request(self, method, path, body, headers):
+        self.status, self.data = http(self.host, path, headers, body, method)
+
+    def getresponse(self):
+        return self
+
+    def read(self, limit):
+        return self.data[:limit]
+
+    def close(self):
+        pass
 
 
 def must_stop(fn):
@@ -117,7 +132,7 @@ def must_stop(fn):
 
 
 key = "xkeysib-" + "z" * 40
-with patch("subprocess.run", grant), patch("time.sleep"), patch.object(
+with patch("http.client.HTTPSConnection", FixtureConnection), patch("subprocess.run", grant), patch("time.sleep"), patch.object(
     sys.stdin, "isatty", return_value=True
 ), patch(
     "getpass.getpass", side_effect=["", "aaaaaa", key, key[-6:], key]

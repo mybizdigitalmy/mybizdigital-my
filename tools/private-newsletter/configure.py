@@ -38,7 +38,7 @@ def log(*args):
     print(*args, flush=True)
 
 
-def http(host, path, headers, body=None, method="GET"):
+def request_https(host, path, headers, body=None, method="GET"):
     conn = http.client.HTTPSConnection(host, timeout=55)
     try:
         conn.request(method, path, body, headers=headers)
@@ -60,7 +60,7 @@ def api(host, path, body=None, optional=False):
         "X-Goog-User-Project": P,
         "Content-Type": "application/json",
     }
-    status, raw = http(
+    status, raw = request_https(
         host,
         path,
         headers,
@@ -207,13 +207,13 @@ def inputs(states):
     values = {}
     if states[KEY] in ("absent", "empty"):
         check(sys.stdin.isatty(), "use an interactive Cloud Shell terminal")
-        log("Use the saved MyBizDigital Newsletter Integration key, never the staging key.")
+        log("Use the saved MyBizDigital-Production-Newsletter key, never the staging key.")
         log("Both entries are hidden. Empty input cancels before writes.")
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
-            tail = getpass.getpass("Last six characters shown by Brevo for the customer key: ")
+            tail = getpass.getpass("READY 1/2 | Enter only the last six characters (hidden): ")
             check(re.fullmatch("[!-~]{6}", tail), "cancelled or invalid suffix")
-            key = getpass.getpass("Paste the full saved customer API key once: ")
+            key = getpass.getpass("READY 2/2 | Enter the full customer API key (hidden): ")
             check(
                 re.fullmatch(r"xkeysib-[!-~]{24,504}", key)
                 and secrets.compare_digest(key[-6:], tail),
@@ -353,12 +353,12 @@ def validate(s, image):
 
 def probe(host):
     path = "/private-check"
-    check(http(host, path, {})[0] in (401, 403), "anonymous access review")
+    check(request_https(host, path, {})[0] in (401, 403), "anonymous access review")
     log("PASS anonymous access denied")
     auth = {"Authorization": "Bearer " + c.cli("auth", "print-identity-token", "--project=" + P)}
-    check(http(host, "/api/newsletter", auth)[0] == 404, "newsletter route must be disabled")
+    check(request_https(host, "/api/newsletter", auth)[0] == 404, "newsletter route must be disabled")
     for _ in range(14):
-        status, raw = http(host, path, auth)
+        status, raw = request_https(host, path, auth)
         check(status in (200, 503), "private check HTTP " + str(status))
         try:
             d = json.loads(raw)
@@ -429,6 +429,6 @@ if __name__ == "__main__":
     except BaseException as exc:
         log("HOLD", str(exc) if isinstance(exc, Stop) else type(exc).__name__)
         log(
-            "No automatic deletion or retries of writes. Inspect with python3 ~/mbd-private.zip audit"
+            "Stopped. Do not enter credentials. Inspect with python3 ~/mbd-private-v2.zip audit"
         )
         sys.exit(1)

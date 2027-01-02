@@ -4,7 +4,7 @@ This phase uses the existing Singapore network, project, NAT address and pinned 
 
 ## Running the package
 
-Use the direct project owner session in Cloud Shell with the active project set to `mybizdigital-staging`. Verify the archive digest against the release receipt before running it. Use `python3 ~/mbd-private.zip audit` to inspect or `python3 ~/mbd-private.zip apply` to prepare the private service. The package checks Hosting release `a5b1b688d81d3566` and test revision `mbd-newsletter-020f-00015-dkr`. Stop on drift.
+Use the direct project owner session in Cloud Shell with the active project set to `mybizdigital-staging`. Verify the archive digest against the release receipt before running it. Use `python3 ~/mbd-private-v2.zip audit` to inspect or `python3 ~/mbd-private-v2.zip apply` to prepare the private service. The package checks Hosting release `a5b1b688d81d3566` and test revision `mbd-newsletter-020f-00015-dkr`. Stop on drift.
 
 Use the account's restricted customer integration key from the owner's password manager. Enter the six-character suffix from the customer key row and the matching complete key only at the two hidden terminal prompts. Blank input cancels before creation. Never paste secrets at the shell prompt, in commands, screenshots or chat. If the saved key is unavailable, stop. Do not substitute the staging credential. The suffix comparison helps detect input errors but cannot verify key ownership or scope on its own.
 
