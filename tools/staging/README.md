@@ -47,3 +47,20 @@ python -B -c "import resume; resume.package('../../build/mbd-resume.zip')"
 Upload the helper beside the original ZIP. Use `python3 ~/mbd-resume.zip audit` for a read-only comparison or `python3 ~/mbd-resume.zip apply` to resume the approved staging release. Apply reuses an exact match. Otherwise it prepares one replacement draft in groups of 50 paths. Both paths require the reviewed headers, no backend rewrite, an unchanged staging baseline and all 202 matching files before publication. An existing matching release is verified without publishing again. Retain the original ZIP for the previously documented rollback procedure.
 
 If a comparison still fails, share only the summary and listed public file paths. A failure during hosted checks after a confirmed publication requires a read-only audit to establish the current state.
+
+## Verify the two finalized versions
+
+Use the verifier for the observed 204-file mismatch. Do not run the earlier upload commands again. Both reported drafts had all 202 requested paths and hashes. The earlier comparison hid the identities of the two additional files. The [Firebase Hosting FAQ](https://firebase.google.com/docs/hosting/faq-and-troubleshooting) explains that Hosting adds metadata. File counts alone cannot identify those files.
+
+From this directory, run the offline tests and package the recovery helper.
+
+```sh
+python -B test_verify.py ../../build/mbd-staging.zip -v
+python -B -c "import verify; verify.package('../../build/mbd-verify.zip')"
+```
+
+The helper needs the original staging ZIP in the Cloud Shell home directory. Use `python3 ~/mbd-verify.zip audit` to inspect without changes or `python3 ~/mbd-verify.zip apply` to verify and publish. It never creates a draft. Only the two specified finalized versions are checked. The only new release allowed by apply points to version `942fd302d409363a`. The previous release, site, headers, static-only routes and domain checks remain in force.
+
+Approval of the two additional entries requires one complete pair from the allowlist in verify.py. Each path and hash must also match the other draft and the pinned previous staging version. These are candidate metadata pairs, not claims about what Firebase returned. Unknown entries stop publication. Only share the diagnostic paths after checking them for private information.
+
+A post-publication failure requires a read-only audit to determine the current release. Use this same verifier for subsequent audits. An explicitly authorised restoration uses `python3 ~/mbd-verify.zip rollback`. It verifies the original fallback and current release before restoring the synthetic QA version.
