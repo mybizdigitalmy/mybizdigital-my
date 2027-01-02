@@ -1,0 +1,83 @@
+:root {
+  color-scheme: only light;
+}
+#products .product-card .mbd-card-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+#products .mbd-card-actions .mbd-card-cta,
+.mbd-product-root .mbd-config-actions .mbd-cta {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  gap: 6px;
+  min-height: 44px !important;
+  min-width: 0;
+}
+:is(.mbd-card-cta, .mbd-cta) svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.mbd-price-pair,
+.mbd-price-row {
+  flex-wrap: wrap !important;
+  gap: 8px;
+}
+.mbd-off {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 99px;
+  font: 700 11px/1.2 var(--font-global, system-ui);
+  letter-spacing: 0;
+  white-space: nowrap;
+  background: #e1f6eb;
+  color: #12613d;
+}
+.products-section .mbd-regular-price,
+.mbd-price-row .mbd-regular-price {
+  color: #65676a;
+}
+.mbd-price-row .mbd-off {
+  color: #12613d;
+}
+.mbd-unit-note {
+  font-size: 11px;
+  color: #62646b;
+  margin-top: 4px;
+}
+
+#products .product-card .product-info {
+  padding: 16px;
+}
+#products .product-benefit {
+  margin: 8px 0 16px;
+  line-height: 1.5;
+}
+#products .product-card .product-meta {
+  margin-top: auto;
+  line-height: 16px;
+}
+#products .product-card .product-buy-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  gap: 12px;
+}
+#products .mbd-price-pair {
+  align-items: center;
+  min-height: 22px;
+  gap: 8px;
+}
+#products .mbd-bundle-note {
+  margin-top: -6px;
+  line-height: 14px;
+}
+#products .product-card .product-buy-row .mbd-card-actions {
+  gap: 10px;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  #products .product-card:nth-child(4):has(+ .food-menu-fit) .mbd-price-pair {
+    margin-bottom: 20px;
+  }
+}

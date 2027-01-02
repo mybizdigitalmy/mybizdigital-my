@@ -1,38 +1,10 @@
-# OS and editor files
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-
-# Dependencies or temporary outputs (not required by this static site)
 node_modules/
-dist/
-dist-020f/
-.cache/
-.env
-.env.*
-!.env.example
-
-# Local Firebase suite
-.firebase/
-*-debug*.log
-.secret.local
-
-# Local PHASE1-021 output
-/dist-021/
-/manifest-021.json
-
-# Private 021A build and local stores
-/dist-021a/
-*.sqlite3*
 __pycache__/
-
-# WhatsApp launch candidate
-/dist-021c/
-/manifest-021c.json
-
-# Reproducible 022 local QA outputs
-/dist-022/
-/manifest-022.json
-/firebase.022.generated.json
+.venv/
+.firebase/
+.firebaserc
+.env*
+*.pem
+*.key
+*.log
+.DS_Store
